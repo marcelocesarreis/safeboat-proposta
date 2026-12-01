@@ -47,6 +47,7 @@
 </head>
 <body>
 <div id="app"><div class="loading">Carregando contrato…</div></div>
+<script src="acordo.js"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -122,6 +123,10 @@ async function main() {
     if (rows && rows.length) prop = rows[0];
   } catch (e) { /* segue sem os dados extras */ }
   if (prop) { c.kit = c.kit || prop.kit; c.barco = c.barco || prop.barco; c.modelo = c.modelo || prop.modelo; }
+  /* Acordo de frota (#ACORDO=): contrato próprio, assinado pelo representante da empresa (CPF) */
+  const A = window.SBAcordo ? SBAcordo.parse(c.kit) : null;
+  const docLabelCert = A ? 'CPF do representante' : docLabel;
+  if (A) plano = SBAcordo.brl(A.mensal) + ' por embarcação ativa/mês · ' + A.n + ' embarcações';
   { const neg = assinNeg(c.kit); const brlN = (x) => Number(x).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });   // assinatura negociada (#ASSIN)
     if (neg && c.plano === 'anual') plano = 'Anual (' + brlN(neg.anual) + '/ano)'; else if (neg && c.plano === 'mensal') plano = 'Mensal (' + brlN(neg.mensal) + '/mês)'; }
 
@@ -132,7 +137,7 @@ async function main() {
   if (!contratoHTML || snapshotEmBranco) {
     modoAtual = true;
     try {
-      contratoHTML = await (await fetch(c.segmento === 'B2B' ? 'termos-b2b.html' : 'termos-b2c.html', { cache: 'no-store' })).text();
+      contratoHTML = await (await fetch(A ? 'termos-acordo.html' : (c.segmento === 'B2B' ? 'termos-b2b.html' : 'termos-b2c.html'), { cache: 'no-store' })).text();
     } catch (e) { if (snapshotEmBranco) { contratoHTML = c.contrato_html; modoAtual = false; } }
   }
   window.__snapshotEmBranco = snapshotEmBranco;
@@ -157,16 +162,17 @@ async function main() {
       '<div class="cert-b">' +
         '<div class="cert-grid">' +
           '<div class="cf"><b>Assinado por</b><span>' + esc(c.aceite_nome || c.cliente) + '</span></div>' +
-          '<div class="cf"><b>' + docLabel + '</b><span>' + esc(c.aceite_doc || '—') + '</span></div>' +
+          '<div class="cf"><b>' + docLabelCert + '</b><span>' + esc(c.aceite_doc || '—') + '</span></div>' +
+          (A ? '<div class="cf"><b>Contratante</b><span>' + esc(A.razao) + ' · CNPJ ' + esc(A.cnpj) + '</span></div>' : '') +
           '<div class="cf"><b>Cliente da proposta</b><span>' + esc(c.cliente) + '</span></div>' +
           '<div class="cf"><b>Data e hora do aceite</b><span>' + fmtDataHora(c.aceite_at) + '</span></div>' +
-          '<div class="cf"><b>Plano contratado</b><span>' + plano + '</span></div>' +
-          '<div class="cf"><b>Implementação</b><span>' + (Number(c.valor) ? Number(c.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Isenta') + '</span></div>' +
+          '<div class="cf"><b>' + (A ? 'Mensalidade' : 'Plano contratado') + '</b><span>' + esc(plano) + '</span></div>' +
+          '<div class="cf"><b>' + (A ? 'Ativação e instalação' : 'Implementação') + '</b><span>' + (A ? 'Sem custo' : (Number(c.valor) ? Number(c.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Isenta')) + '</span></div>' +
           (c.aceite_ip ? '<div class="cf"><b>Endereço IP</b><span>' + esc(c.aceite_ip) + '</span></div>' : '') +
           (c.aceite_ua ? '<div class="cf"><b>Dispositivo (user agent)</b><span style="font-size:11.5px;font-weight:500">' + esc(c.aceite_ua) + '</span></div>' : '') +
         '</div>' +
         (c.aceite_hash ? '<div class="cert-hash"><b>Impressão digital do contrato aceito · SHA-256</b><code>' + esc(c.aceite_hash) + '</code></div>' : '') +
-        '<div class="cert-legal">Aceite eletrônico registrado na plataforma SAFEBOAT mediante confirmação expressa dos Termos de Uso e do Contrato de Prestação de Serviços, com identificação do signatário (nome e ' + docLabel + '), carimbo de data/hora' + (c.aceite_ip ? ', endereço IP' : '') + (c.aceite_hash ? ' e hash criptográfico do documento' : '') + '. Forma de contratação admitida pelo art. 10, § 2º, da MP 2.200-2/2001 e pelo Marco Civil da Internet (Lei 12.965/2014).</div>' +
+        '<div class="cert-legal">Aceite eletrônico registrado na plataforma SAFEBOAT mediante confirmação expressa dos Termos de Uso e do Contrato de Prestação de Serviços, com identificação do signatário (nome e ' + (A ? 'CPF' : docLabel) + '), carimbo de data/hora' + (c.aceite_ip ? ', endereço IP' : '') + (c.aceite_hash ? ' e hash criptográfico do documento' : '') + '. Forma de contratação admitida pelo art. 10, § 2º, da MP 2.200-2/2001 e pelo Marco Civil da Internet (Lei 12.965/2014).</div>' +
       '</div>' +
     '</div></div>' +
     (modoAtual
@@ -184,6 +190,10 @@ async function main() {
     document.head.appendChild(st);
   }
 
+  if (A && modoAtual) {
+    const raiz = document.querySelector('.doc-root');
+    if (raiz) SBAcordo.preencher(raiz, A, c, { nome: c.aceite_nome, doc: c.aceite_doc, email: c.aceite_email || (prop && prop.aceite_email), at: c.aceite_at });
+  }
   completarSnapshotAntigo(c);
 }
 

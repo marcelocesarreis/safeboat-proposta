@@ -26,6 +26,7 @@
 <link rel="icon" type="image/png" href="img/logo-circulo.png">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="acordo.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root { color-scheme: light; }
@@ -1866,6 +1867,10 @@ function fidelBoxHTML() {
 }
 /* #BF: condição Black Friday 2026 (ativação do kit e instalação isentas) — vale só no plano anual */
 const bf = () => String(p.kit || '').split(' + ').indexOf('#BF') !== -1;
+/* A campanha acabou em 30/11 (horário de Brasília). Proposta #BF já aceita segue
+   com o valor combinado; proposta #BF ainda aberta não pode mais ser fechada. */
+const BF_FIM = new Date('2026-12-01T00:00:00-03:00');
+const bfEncerrada = () => bf() && p.status !== 'aceita' && Date.now() >= BF_FIM.getTime();
 const maqTxt = (n) => n + ' máquina' + (n > 1 ? 's' : '');
 /* O que a ativação cobre — em upgrade e renovação ela pode ser leitura de
    motorização, sensor de corrente, câmeras, ou uma combinação. */
@@ -2190,7 +2195,173 @@ function camAssinNota(plano) {
     ' (' + fmtBRL(planoValor(plano)) + ' + ' + fmtBRL(extras) + ')</div>';
 }
 
+/* ============================================================
+   ACORDO DE FROTA — marcador #ACORDO=<base64 json> (ver acordo.js)
+   Proposta personalizada para uma operadora de frota, com contrato próprio
+   (termos-acordo.html) e aceite digital do representante da empresa.
+   Não tem total, escolha de plano nem link de pagamento: a cobrança é mensal,
+   por PIX, proporcional às embarcações já ativadas. Todos os dados do cliente
+   (contratante, condições, quadros e relação de embarcações) vêm do marcador.
+   ============================================================ */
+let acordoCache;
+function acordo() {
+  if (acordoCache === undefined) acordoCache = (p && window.SBAcordo) ? SBAcordo.parse(p.kit) : null;
+  return acordoCache;
+}
+function validadeTxt() {
+  const t = String(p.kit || '').split(' + ').find((k) => k.indexOf('#VAL=') === 0);
+  if (t && /^\d{4}-\d{2}-\d{2}$/.test(t.slice(5))) return fmtData(t.slice(5));
+  const d = new Date(p.created_at || Date.now()); d.setDate(d.getDate() + 30);
+  return fmtData(d.toISOString());
+}
+const cnpjFmt = (c) => String(c || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+
+function renderAcordo() {
+  const A = acordo();
+  const marca = esc(A.marca || p.cliente);
+  const numeroFmt = 'Nº ' + String(p.numero).padStart(4, '0');
+  const kitItens = String(p.kit).split(' + ').filter((k) => k && k.charAt(0) !== '#');
+  const lis = (arr) => (arr || []).map((x) => '<li>' + esc(x) + '</li>').join('');
+  const quadros = (A.quadros || []).map((q) => '<div class="moncard"><b>' + esc(q.t) + '</b>' +
+    (q.itens ? '<ul>' + lis(q.itens) + '</ul>' : '') +
+    (q.p ? '<div style="margin-top:10px;font-size:13.5px;color:#3A3F4E;line-height:1.6">' + esc(q.p) + '</div>' : '') + '</div>').join('');
+  const conds = (A.condicoes || []).map((c) => '<div style="display:flex;flex-wrap:wrap;gap:2px 18px;padding:11px 0;border-top:1px solid #EFF0F4;font-size:13.5px;line-height:1.55">' +
+    '<b style="flex:0 0 190px;color:#2D324B">' + esc(c[0]) + '</b><span style="flex:1 1 280px;color:#3A3F4E">' + esc(c[1]) + '</span></div>').join('');
+  const bases = [];   // embarcações agrupadas pela base, na ordem da relação
+  (A.barcos || []).forEach((b) => {
+    const k = b[3] || 'Base a confirmar';
+    let g = bases.find((x) => x.k === k);
+    if (!g) { g = { k, nomes: [] }; bases.push(g); }
+    g.nomes.push(b[0]);
+  });
+  const frota = bases.map((g) => '<div style="padding:11px 0;border-top:1px solid #EFF0F4;font-size:13.5px;line-height:1.6">' +
+    '<b style="color:#2D324B">' + esc(g.k) + ' · ' + g.nomes.length + '</b><div style="color:#3A3F4E">' + g.nomes.map(esc).join(' · ') + '</div></div>').join('');
+  const semCusto = (v) => '<s style="color:#8A8F9C;font-weight:500">' + fmtBRL(v) + '</s> sem custo';
+
+  document.getElementById('app').innerHTML =
+    '<div class="hero"><div class="hero-in"><div class="tx">' +
+      '<img class="logo" src="img/logo.png" alt="SAFEBOAT">' +
+      '<div class="k">Proposta comercial ' + numeroFmt + '</div>' +
+      '<h1>' + esc(p.cliente) + '</h1>' +
+      '<div class="sub">' + esc([p.barco, p.modelo].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="chips">' +
+        '<span class="chip">📅 ' + fmtData(p.created_at) + '</span>' +
+        '<span class="chip">⏳ Válida até ' + validadeTxt() + '</span>' +
+        '<span class="chip">🤝 ' + fmtBRL(A.mensal) + ' por embarcação/mês · ativação e instalação sem custo</span>' +
+      '</div>' +
+    '</div><img class="art" src="img/recursos.jpg" alt="SAFEBOAT no barco"></div></div>' +
+    '<main>' +
+    '<section><h2>Por que SAFEBOAT</h2><div class="feats">' +
+      '<div class="feat"><img src="img/telemetria.jpg" alt="Telemetria de motores e parâmetros-chave"></div>' +
+      '<div class="feat"><img src="img/cerca.jpg" alt="Rastreamento e cerca virtual com alarme de âncora"></div>' +
+      '<div class="feat"><img src="img/sensores.jpg" alt="Sensores de fumaça, incêndio e alagamento"></div>' +
+      '<div class="feat"><img src="img/ia.jpg" alt="Diagnósticos em tempo real com IA integrada"></div>' +
+    '</div></section>' +
+    '<section><h2>A proposta</h2>' +
+      (A.resumo ? '<div class="invest-hint">' + esc(A.resumo) + '</div>' : '') +
+      '<div style="overflow-x:auto"><table class="comp">' +
+        '<thead><tr><th>Item</th><th>Por embarcação</th></tr></thead><tbody>' +
+        '<tr><td>Ativação do sistema<small>Kit SAFEBOAT em comodato e liberação do aplicativo e do painel</small></td><td>' + semCusto(A.ativRef) + '</td></tr>' +
+        '<tr><td>Instalação a bordo<small>Feita pela equipe SAFEBOAT em cada embarcação</small></td><td>' + semCusto(A.instRef) + '</td></tr>' +
+        '<tr><td>Mensalidade SAFEBOAT<small>Monitoramento 24 h, aplicativo, painel de frota e alertas</small></td><td>' + fmtBRL(A.mensal) + ' por mês</td></tr>' +
+        '<tr class="tot"><td>O que a ' + marca + ' paga</td><td>' + fmtBRL(A.mensal) + ' por embarcação, por mês</td></tr>' +
+      '</tbody></table></div>' +
+      '<div class="comp-nota">Não há valor de entrada nem pagamento único. O valor de ' + fmtBRL(A.mensal) + ' por embarcação vale para o fechamento de ' + A.n + ' embarcações, com previsão de instalar todas elas dentro do mês de ' + esc(A.instPrev) + '. A cobrança é mensal, por PIX, e acompanha as embarcações já ativadas.</div>' +
+    '</section>' +
+    '<section><h2>O que vai a bordo de cada embarcação</h2><div class="eqgrid">' + kitItens.map(pubKitCard).join('') + '</div></section>' +
+    (quadros ? '<section><h2>O que a ' + marca + ' passa a ter</h2><div class="mongrid">' + quadros + '</div></section>' : '') +
+    (conds ? '<section><h2>Condições do acordo</h2><div class="moncard"><b>Estas são as condições que entram no contrato</b><div style="margin-top:10px">' + conds + '</div></div></section>' : '') +
+    (frota ? '<section><h2>Embarcações do acordo</h2><div class="moncard"><b>🚤 ' + A.n + ' embarcações</b><div style="margin-top:10px">' + frota + '</div>' +
+      '<div class="obs">Modelo, ano, marina e motorização de cada embarcação são conferidos no levantamento de instalação e constam do Anexo I do contrato.</div></div></section>' : '') +
+    '<section id="secAceite"></section>' +
+    '</main>' +
+    '<footer>SAFEBOAT TECNOLOGIA LTDA · CNPJ 52.998.441/0001-28 · A inteligência que protege seu patrimônio</footer>' +
+    '<button class="print" onclick="window.print()">🖨 Salvar PDF</button>';
+  renderAceiteAcordo();
+}
+
+function renderAceiteAcordo() {
+  const A = acordo();
+  const refTxt = ref.n + '-' + ref.t;
+  const termosUrl = 'termos-acordo.html?p=' + refTxt;
+  const sec = document.getElementById('secAceite');
+  const razaoSemPonto = String(A.razao).replace(/\.$/, '');   // evita 'LTDA..' no fim de frase
+  const botaoEscuro = 'display:inline-block;margin-top:14px;background:#2D324B;color:#fff;text-decoration:none;border-radius:10px;padding:11px 20px;font-size:13.5px;font-weight:700';
+  if (p.status === 'aceita') {
+    sec.innerHTML = '<h2>Contratação</h2>' +
+      '<div class="okbox">✅<div class="big">Contrato aceito!</div>' +
+      '<div style="margin-top:6px;color:#3A3F4E;font-size:13.5px">Aceito por <b>' + esc(p.aceite_nome || p.cliente) + '</b>' +
+        (p.aceite_at ? ' em ' + esc(SBAcordo.dataExtenso(p.aceite_at)) : '') + ', em nome de <b>' + esc(razaoSemPonto) + '</b>.</div>' +
+      (p.aceite_email ? '<div style="margin-top:4px;font-size:12.5px;color:#4E5666">E-mail de contato do contrato: <b>' + esc(p.aceite_email) + '</b></div>' : '') +
+      '<a href="contrato.html?p=' + refTxt + '" target="_blank" style="' + botaoEscuro + '">📜 Ver contrato assinado (PDF)</a></div>' +
+      '<div class="paybox" style="text-align:left">' +
+        '<div style="font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8A8F9C;font-weight:700;text-align:center">Pagamento · PIX mensal, proporcional às embarcações ativadas</div>' +
+        '<ul style="margin:14px 0 0 20px;font-size:13.5px;color:#3A3F4E;line-height:1.7">' +
+          '<li><b>Nada a pagar agora.</b> Não há valor de entrada nem pagamento único.</li>' +
+          '<li><b>' + fmtBRL(A.mensal) + ' por embarcação ativa, por mês.</b> A mensalidade de cada embarcação começa na ativação do seu monitoramento. No mês da ativação, é proporcional aos dias ativos.</li>' +
+          '<li>No início de cada mês, a SAFEBOAT envia a cobrança das embarcações ativas no mês anterior, com a nota fiscal de serviços.</li>' +
+          '<li>Pagamento por <b>PIX</b> · chave CNPJ <b>' + cnpjFmt(PAGAMENTO.pixChave) + '</b> · favorecido ' + esc(PAGAMENTO.pixNome) + '.</li>' +
+        '</ul>' +
+        '<div style="margin-top:14px;font-size:12.5px;color:#4E5666;background:#F4F5F8;border-radius:10px;padding:10px 14px">⏱ Instalação prevista para <b>' + esc(A.instPrev) + '</b>, em datas combinadas, começando pela região de ' + esc(A.instInicio) + '.</div>' +
+      '</div>';
+    return;
+  }
+  sec.innerHTML = '<h2>Contratação</h2><div class="aceite">' +
+    '<div style="font-size:14px;color:#3A3F4E">Leia o contrato e registre o aceite em nome de <b>' + esc(razaoSemPonto) + '</b>. Leva menos de um minuto e <b>nada é cobrado no aceite</b>.</div>' +
+    '<a href="' + termosUrl + '" target="_blank" style="' + botaoEscuro + '">📜 Ler o contrato completo</a>' +
+    '<label class="f">Nome completo do representante *</label><input type="text" id="aNome" placeholder="Quem assina pela empresa" autocomplete="name">' +
+    '<label class="f">CPF do representante *</label><input type="text" id="aDoc" inputmode="numeric" placeholder="000.000.000-00">' +
+    '<label class="f">E-mail *</label><input type="text" id="aEmail" inputmode="email" placeholder="contato@empresa.com.br" autocomplete="email">' +
+    '<div style="font-size:11.5px;color:#8A8F9C;margin-top:4px">E-mail de contato do contrato, usado nas comunicações formais.</div>' +
+    '<div class="check"><input type="checkbox" id="aTermos"><span>Li e aceito o <a href="' + termosUrl + '" target="_blank">Contrato de Prestação de Serviços e Comodato de Equipamentos</a> em nome de <b>' + esc(A.razao) + '</b> (CNPJ ' + esc(A.cnpj) + ') e declaro ter poderes para representá-la.</span></div>' +
+    '<button class="cta" id="btnAceitar">Aceitar e assinar o contrato</button>' +
+    '<div style="margin-top:10px;font-size:12px;color:#8A8F9C;text-align:center">Nada é cobrado no aceite. A mensalidade de cada embarcação começa na ativação do seu monitoramento e é paga por PIX, todo mês, conforme as embarcações já ativadas.</div>' +
+  '</div>';
+  document.getElementById('btnAceitar').addEventListener('click', aceitarAcordo);
+}
+
+/* Snapshot integral do contrato do acordo, já com o representante, + hash SHA-256. */
+async function evidenciaAcordo(ac) {
+  try {
+    const bruto = await (await fetch('termos-acordo.html', { cache: 'no-store' })).text();
+    const doc = new DOMParser().parseFromString(bruto, 'text/html');
+    SBAcordo.preencher(doc, acordo(), p, ac);
+    doc.querySelectorAll('script').forEach((x) => x.remove());   // congela: o snapshot não depende de dados vivos
+    const html = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
+    const hash = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    return { hash, html };
+  } catch (e) { return { hash: null, html: null }; }
+}
+
+async function aceitarAcordo() {
+  const nome = document.getElementById('aNome').value.trim().replace(/\s+/g, ' ');
+  const docBruto = document.getElementById('aDoc').value.trim();
+  const email = document.getElementById('aEmail').value.trim().toLowerCase();
+  if (nome.split(' ').length < 2) { alert('Informe o nome completo do representante.'); return; }
+  if (!SBAcordo.cpfValido(docBruto)) { alert('Confira o CPF do representante — o número informado não é válido.'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { alert('Informe um e-mail válido para o contrato.'); return; }
+  if (!document.getElementById('aTermos').checked) { alert('É necessário ler e aceitar o contrato para concluir.'); return; }
+  const doc = SBAcordo.cpfFmt(docBruto);
+  const btn = document.getElementById('btnAceitar');
+  btn.disabled = true; btn.textContent = 'Registrando aceite…';
+  const falhou = () => { btn.disabled = false; btn.textContent = 'Tentar novamente'; alert('Não foi possível registrar o aceite. Verifique sua conexão e tente de novo.'); };
+  // contrato próprio: sem o snapshot preenchido não há aceite
+  const ev = await evidenciaAcordo({ nome, doc, email, at: new Date().toISOString() });
+  if (!ev.html || !ev.hash) { falhou(); return; }
+  let ok = false;
+  try {
+    ok = await rpc('prop_aceitar', { n: ref.n, t: ref.t, p_nome: nome, p_doc: doc, p_plano: 'mensal', p_pag: 'pix', p_hash: ev.hash, p_contrato: ev.html, p_email: email });
+  } catch (e) { ok = false; }
+  if (!ok) { falhou(); return; }
+  try { const rows = await rpc('prop_get', { n: ref.n, t: ref.t }); if (rows && rows.length) p = rows[0]; } catch (e) { /* mostra com o que já tem */ }
+  if (p.status !== 'aceita') { p.status = 'aceita'; p.aceite_nome = nome; p.aceite_doc = doc; p.aceite_email = email; p.aceite_at = new Date().toISOString(); }
+  renderAceiteAcordo();
+  document.getElementById('secAceite').scrollIntoView({ behavior: 'smooth' });
+}
+
 function render() {
+  if (acordo()) { renderAcordo(); return; }
   const fRede = fleet();
   const comRede = (l) => ['nmea', 'can', 'misto'].indexOf(l.redeKey || l.rede) !== -1;   // 'misto' = kit definido barco a barco, conforme a motorização
   const redeMista = !!(fRede && fRede.lines.some((l) => (l.redeKey || l.rede) === 'misto'));
@@ -2337,7 +2508,7 @@ function novaInvestHTML() {
     '<div class="comp-nota">' + (unico || !isRenov() ? 'O <b>pagamento único</b> é feito uma vez, no fechamento' + (unico ? ' (hardware em comodato' + (instValor() ? ' e instalação' : '') + ')' : '') + '. ' : '') + ' O valor <b>por mês</b> é ' + (aditivo() ? 'o acréscimo na sua assinatura' : 'a sua assinatura') + ' — escolha abaixo se prefere pagar mensal ou anual.</div>' +
     '</section>' +
     '<section id="secPlano"><h2>' + passo + (aditivo() ? 'Como prefere pagar o acréscimo da assinatura?' : 'Como prefere pagar a assinatura?') + '</h2>' +
-    (bf() ? '<div class="invest-hint">🖤 <b>Black Friday SAFEBOAT</b> — até 30/11, no <b>plano anual</b>, a ativação do kit e a instalação são por nossa conta.</div>' : '') +
+    (bf() ? (bfEncerrada() ? '<div class="invest-hint">A condição de <b>Black Friday</b> desta proposta terminou em 30/11 e ela não pode mais ser fechada. Fale com a SAFEBOAT para receber uma proposta nova.</div>' : '<div class="invest-hint">🖤 <b>Black Friday SAFEBOAT</b> — até 30/11, no <b>plano anual</b>, a ativação do kit e a instalação são por nossa conta.</div>') : '') +
     '<div class="invest">' +
       (bf() ? '' :
       '<div class="card plan" data-plano="mensal"><div class="mark"></div><div class="t">Mensal</div><div class="v">' + fmtBRL(assinCom('mensal')) + '<small>/mês</small></div>' +
@@ -2512,6 +2683,13 @@ function renderAceite() {
       pagamentoHTML();
     wirePagamento();
     garantirLinksMP();
+    return;
+  }
+  if (bfEncerrada()) {
+    sec.innerHTML = '<h2>Contratação</h2><div class="aceite">' +
+      '<div style="font-size:14px;color:#3A3F4E">Esta proposta era da <b>Black Friday</b>, que terminou em 30/11, e não pode mais ser fechada.</div>' +
+      '<a class="cta" style="display:block;text-align:center;text-decoration:none;margin-top:16px" href="https://wa.me/5548991400063?text=' + encodeURIComponent('Olá! Minha proposta nº ' + p.numero + ' era da Black Friday e quero uma proposta nova.') + '" target="_blank" rel="noopener">Pedir uma proposta nova no WhatsApp</a>' +
+    '</div>';
     return;
   }
   const gIcon = '<svg width="17" height="17" viewBox="0 0 48 48" style="flex:none"><path fill="#4285F4" d="M45 24c0-1.6-.1-2.8-.4-4H24v7.6h12c-.2 2-1.6 5-4.6 7l7 5.4C42.8 42 45 33.9 45 24z"/><path fill="#34A853" d="M24 46c6.5 0 11.9-2.1 15.9-5.8l-7-5.4c-2 1.3-4.5 2.1-8.9 2.1-6.3 0-11.6-4.2-13.5-9.9l-7.2 5.6C7.8 40.5 15.3 46 24 46z"/><path fill="#FBBC05" d="M10.5 27c-.5-1.5-.8-3.1-.8-4.9s.3-3.4.8-4.9l-7.2-5.6C1.9 15 1 19.4 1 22.1s.9 7.1 2.3 10.5l7.2-5.6z"/><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.2-6.2C35.9 3.3 30.5 1 24 1 15.3 1 7.8 6.5 4.3 14.6l7.2 5.6C13.4 13.7 18.7 9.5 24 9.5z"/></svg>';
@@ -2861,6 +3039,7 @@ function preencherContratoDOM(doc, ac) {
 }
 
 async function aceitarProposta() {
+  if (bfEncerrada()) { renderAceite(); return; }
   const nome = document.getElementById('aNome').value.trim();
   const doc = document.getElementById('aDoc').value.trim();
   const email = (authUser ? authUser.email : document.getElementById('aEmail').value.trim().toLowerCase());
