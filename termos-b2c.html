@@ -262,8 +262,10 @@ function instKit(p, fl) {
   const num = (pre) => { const m = kit.find((k) => k.indexOf(pre) === 0); return m ? Math.max(0, parseInt(m.slice(pre.length), 10) || 0) : 0; };
   const boats = fl ? (Number(fl.boats) || 0) : 1;
   const rede = fl ? (fl.lines || []).filter((l) => ['nmea', 'can'].indexOf(l.redeKey || l.rede) !== -1).reduce((s, l) => s + (Number(l.qtd) || 0), 0) : ((p.rede === 'nmea' || p.rede === 'can') ? 1 : 0);
-  const cam = num('#CAM='), term = num('#TERM=') + num('#COMBO=');
+  const cort = num('#TERM=') > 0 && kit.includes('#TERMCORTESIA');   // câmera térmica por cortesia: sem taxa de instalação
+  const cam = num('#CAM='), term = (cort ? 0 : num('#TERM=')) + num('#COMBO=');
   const it = [['instalação básica', boats * 1000], ['leitura de motor (rede NMEA/CAN)', rede * 100], ['câmeras de vigilância', cam * 100], ['câmeras térmicas', term * 100]].filter((x) => x[1] > 0);
+  if (cort) it.push(['câmera térmica por cortesia', 0]);
   const total = it.reduce((s, x) => s + x[1], 0);
   return { modo: v, total, txt: it.map((x) => x[0] + ' ' + fmtBRL(x[1])).join(' + ') };
 }
@@ -337,10 +339,12 @@ function preencherContrato(p) {
   const vibImplV = vibIsentoV ? 0 : nv * VIBC.impl;
   const vibAssinV = nv * (anual ? VIBC.anual : VIBC.mensal);
   const ntm = termsKit(p.kit), ncb = combosKit(p.kit);
-  const termIsentoV = String(p.kit || '').split(' + ').indexOf('#TERMISENTO') !== -1;
+  const termCortV = ntm > 0 && String(p.kit || '').split(' + ').indexOf('#TERMCORTESIA') !== -1;   // cortesia: sem ativação, sem instalação e sem acréscimo na assinatura
+  const termIsentoMarcV = String(p.kit || '').split(' + ').indexOf('#TERMISENTO') !== -1;
+  const termIsentoV = termIsentoMarcV || termCortV;
   const termImplV = termIsentoV ? 0 : ntm * TERMC.impl;
-  const termAssinV = ntm ? Math.round((ncb ? ntm * (anual ? TERMC.anualAdic : TERMC.mensalAdic) : (anual ? TERMC.anual1 : TERMC.mensal1) + (ntm - 1) * (anual ? TERMC.anualAdic : TERMC.mensalAdic)) * 100) / 100 : 0;
-  const comboImplV = ncb * ((vibIsentoV ? 0 : 600) + (termIsentoV ? 0 : TERMC.impl));
+  const termAssinV = (ntm && !termCortV) ? Math.round((ncb ? ntm * (anual ? TERMC.anualAdic : TERMC.mensalAdic) : (anual ? TERMC.anual1 : TERMC.mensal1) + (ntm - 1) * (anual ? TERMC.anualAdic : TERMC.mensalAdic)) * 100) / 100 : 0;
+  const comboImplV = ncb * ((vibIsentoV ? 0 : 600) + (termIsentoMarcV ? 0 : TERMC.impl));
   const comboAssinV = Math.round(ncb * (anual ? COMBOC.anual : COMBOC.mensal) * 100) / 100;
   const plano = PLANOS[p.plano];
   const fb = fleetKit(p.kit);   // negociação por frota com valores próprios
@@ -415,12 +419,12 @@ function preencherContrato(p) {
   if (ntm > 0) {
     const bt = document.getElementById('clTerm'); if (bt) bt.style.display = '';
     set('termQtd', String(ntm) + (ncb ? ' adicional(is)' : ''));
-    set('termImplVal', termIsentoV ? 'R$ 0,00 — ativação da câmera térmica isenta, por cortesia da CONTRATADA (valor de referência R$ 990,00 por câmera)' : fmtBRL(termImplV) + ' (R$ 990,00 por câmera instalada — lançamento; tabela R$ 1.190,00)');
-    set('termUnitAssin', (ncb ? fmtBRL(anual ? TERMC.anualAdic : TERMC.mensalAdic) + ' por câmera adicional' : fmtBRL(anual ? TERMC.anual1 : TERMC.mensal1) + ' pela primeira câmera e ' + fmtBRL(anual ? TERMC.anualAdic : TERMC.mensalAdic) + ' por câmera adicional') + (anual ? '/ano' : '/mês'));
-    set('termAssinVal', fmtBRL(termAssinV) + (anual ? '/ano' : '/mês'));
+    set('termImplVal', termCortV ? 'R$ 0,00 — câmera térmica cedida por cortesia da CONTRATADA, sem taxa de ativação e sem taxa de instalação (valor de referência da ativação: R$ 990,00 por câmera)' : termIsentoV ? 'R$ 0,00 — ativação da câmera térmica isenta, por cortesia da CONTRATADA (valor de referência R$ 990,00 por câmera)' : fmtBRL(termImplV) + ' (R$ 990,00 por câmera instalada — lançamento; tabela R$ 1.190,00)');
+    set('termUnitAssin', termCortV ? 'R$ 0,00 — sem acréscimo na assinatura, por cortesia da CONTRATADA (valor de referência: R$ 49,90/mês ou R$ 499,00/ano pela primeira câmera)' : (ncb ? fmtBRL(anual ? TERMC.anualAdic : TERMC.mensalAdic) + ' por câmera adicional' : fmtBRL(anual ? TERMC.anual1 : TERMC.mensal1) + ' pela primeira câmera e ' + fmtBRL(anual ? TERMC.anualAdic : TERMC.mensalAdic) + ' por câmera adicional') + (anual ? '/ano' : '/mês'));
+    set('termAssinVal', termCortV ? 'R$ 0,00' : fmtBRL(termAssinV) + (anual ? '/ano' : '/mês'));
     ['avLinhaTerm', 'avLinhaTermAssin'].forEach((id) => { const tr = document.getElementById(id); if (tr) tr.style.display = ''; });
-    set('avTermImpl', termIsentoV ? 'isenta' : fmtBRL(termImplV));
-    set('avTermAssin', fmtBRL(termAssinV));
+    set('avTermImpl', termCortV ? 'cortesia' : termIsentoV ? 'isenta' : fmtBRL(termImplV));
+    set('avTermAssin', termCortV ? 'cortesia' : fmtBRL(termAssinV));
   }
   if (ncb > 0) {
     const bc = document.getElementById('clCombo'); if (bc) bc.style.display = '';
@@ -445,7 +449,7 @@ function preencherContrato(p) {
     .filter((k) => k && k.charAt(0) !== '#');
   if (nc > 0) itens.push(nc + ' × Câmera de segurança Wi-Fi Full HD');
   if (nv > 0) itens.push(nv + ' × Sensor de vibração VIB (um por máquina — motor ou gerador)');
-  if (ntm > 0) itens.push(ntm + ' × Câmera térmica com IA' + (ncb > 0 ? ' (adicionais)' : ''));
+  if (ntm > 0) itens.push(ntm + ' × Câmera térmica com IA' + (ncb > 0 ? ' (adicionais)' : '') + (termCortV ? ' (cortesia)' : ''));
   if (ncb > 0) itens.push(ncb + ' × Combo Motor Completo (1 sensor VIB + 1 câmera térmica por motor)');
   { const kitRedeTxt = (k) => k === 'nmea' ? ' (central SAFEBOAT, sensores de fumaça e alagamento, sirene, T NMEA e cabo NMEA)' : (k === 'can' ? ' (central SAFEBOAT, sensores de fumaça e alagamento, sirene, conversor J1939-NMEA e cabo NMEA)' : ' (central SAFEBOAT, sensores de fumaça e alagamento e sirene)');
     if (fb && fb.lines) fb.lines.forEach((l) => itens.unshift(l.qtd + ' × kit SAFEBOAT — ' + (l.label || l.rede) + kitRedeTxt(l.redeKey || l.rede))); }
