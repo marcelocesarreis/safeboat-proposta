@@ -1873,7 +1873,7 @@ function fidelBoxHTML() {
 const bf = () => String(p.kit || '').split(' + ').indexOf('#BF') !== -1;
 /* #SOANUAL: condição negociada que vale só no plano anual — a proposta não oferece o mensal. */
 const soAnual = () => bf() || String(p.kit || '').split(' + ').indexOf('#SOANUAL') !== -1;
-/* #JET=<instalação>: SAFEBOAT para jet ski — módulo de telemetria (parceria Marine Telematics) com
+/* #JET=<instalação>: SAFEBOAT para jet ski — módulo de telemetria com
    rastreio e dados do motor pela rede CAN. Ativação = campo valor; assinatura = #ASSIN=<mensal>/<anual>;
    a instalação é plug and play, com taxa fixa (padrão R$ 800), sem escolha de instalador. */
 const jetMarc = () => String(p.kit || '').split(' + ').find((k) => k === '#JET' || k.indexOf('#JET=') === 0) || null;
@@ -1887,7 +1887,6 @@ function jetSecoesHTML() {
       '<div class="cam-tx">' +
         '<p><b>Seu jet ski no app, onde você estiver.</b> Um módulo de telemetria é instalado no jet e passa a enviar a localização e os dados do motor para o SAFEBOAT.</p>' +
         '<div class="cam-req" style="background:#EEF3FB;border-color:#C6D8F2;color:#16335E">🔌 <b>Instalação plug and play, não invasiva.</b> O módulo é conectado ao jet sem cortar fios e sem alterar a instalação elétrica original.</div>' +
-        '<div class="incl">🤝 Módulo de telemetria em parceria com a Marine Telematics.</div>' +
       '</div>' +
     '</div></section>' +
     '<section><h2>O que você acompanha</h2><div class="mongrid">' +
