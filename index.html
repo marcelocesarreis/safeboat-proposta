@@ -53,7 +53,7 @@
   .eqcard img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 10px; background: #2D324B; border: 1px solid #E3E5EB; }
   .eqcard .icon { width: 100%; aspect-ratio: 1/1; border-radius: 10px; background: #2D324B; color: #fff; font-size: 44px; display: flex; align-items: center; justify-content: center; }
   .eqcard b { display: block; margin-top: 10px; font-size: 12.5px; color: #2D324B; }
-  .eqcard img[src$="eq-camera.png"], .eqcard img[src$="eq-sirene.svg"], .eqcard img[src$="eq-vib.png"], .eqcard img[src$="eq-termica.jpg"] { background: #fff; object-fit: contain; padding: 8px; }
+  .eqcard img[src$="eq-camera.png"], .eqcard img[src$="eq-sirene.svg"], .eqcard img[src$="eq-vib.png"], .eqcard img[src$="eq-termica.jpg"], .eqcard img[src$="eq-telemetria.jpg"] { background: #fff; object-fit: contain; padding: 8px; }
   .cam-wrap { display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: start; }
   .cam-img { align-self: start; }
   .cam-tx p { margin: 2px 0 12px; font-size: 14px; color: #3A3F4E; line-height: 1.6; }
@@ -1873,6 +1873,30 @@ function fidelBoxHTML() {
 const bf = () => String(p.kit || '').split(' + ').indexOf('#BF') !== -1;
 /* #SOANUAL: condição negociada que vale só no plano anual — a proposta não oferece o mensal. */
 const soAnual = () => bf() || String(p.kit || '').split(' + ').indexOf('#SOANUAL') !== -1;
+/* #JET=<instalação>: SAFEBOAT para jet ski — módulo de telemetria (parceria Marine Telematics) com
+   rastreio e dados do motor pela rede CAN. Ativação = campo valor; assinatura = #ASSIN=<mensal>/<anual>;
+   a instalação é plug and play, com taxa fixa (padrão R$ 800), sem escolha de instalador. */
+const jetMarc = () => String(p.kit || '').split(' + ').find((k) => k === '#JET' || k.indexOf('#JET=') === 0) || null;
+const jet = () => !!jetMarc();
+const jetInst = () => { const t = jetMarc(); const n = t && t.indexOf('=') > 0 ? Number(t.slice(5)) : NaN; return n >= 0 ? n : 800; };
+function jetSecoesHTML() {
+  const li = (a) => '<ul>' + a.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul>';
+  return '<section><h2>SAFEBOAT para jet ski</h2>' +
+    '<div class="cam-wrap">' +
+      '<div class="eqcard cam-img"><img src="img/eq-telemetria.jpg" alt="Módulo de telemetria"><b>Módulo de telemetria</b></div>' +
+      '<div class="cam-tx">' +
+        '<p><b>Seu jet ski no app, onde você estiver.</b> Um módulo de telemetria é instalado no jet e passa a enviar a localização e os dados do motor para o SAFEBOAT.</p>' +
+        '<div class="cam-req" style="background:#EEF3FB;border-color:#C6D8F2;color:#16335E">🔌 <b>Instalação plug and play, não invasiva.</b> O módulo é conectado ao jet sem cortar fios e sem alterar a instalação elétrica original.</div>' +
+        '<div class="incl">🤝 Módulo de telemetria em parceria com a Marine Telematics.</div>' +
+      '</div>' +
+    '</div></section>' +
+    '<section><h2>O que você acompanha</h2><div class="mongrid">' +
+      '<div class="moncard"><b>📍 Rastreio</b>' + li(['Localização do jet ski no mapa', 'Velocidade', 'Cerca virtual']) + '</div>' +
+      '<div class="moncard"><b>🔧 Dados do motor pela rede CAN</b>' + li(['Horímetro', 'Rotação', 'Temperatura do motor', 'Nível de combustível', 'Tensão da bateria']) +
+        '<div class="obs"><b>Obs.:</b> a disponibilidade de cada parâmetro depende do modelo do motor. O SAFEBOAT exibe todos os parâmetros que o motor do seu jet disponibilizar na rede CAN.</div></div>' +
+      '<div class="moncard"><b>📱 Onde você vê</b>' + li(['App SAFEBOAT, no celular', 'Dashboard web, no computador', 'O mesmo acesso nos dois']) + '</div>' +
+    '</div></section>';
+}
 /* A campanha acabou em 30/11 (horário de Brasília). Proposta #BF já aceita segue
    com o valor combinado; proposta #BF ainda aberta não pode mais ser fechada. */
 const BF_FIM = new Date('2026-12-01T00:00:00-03:00');
@@ -1914,9 +1938,10 @@ function instMarc() {
   const v = t ? t.slice(6).toUpperCase() : '';
   return (v === 'SB' || v === 'PROPRIO') ? v : null;
 }
-const instAplica = () => !isUpgrade() && !isRenov() && !vibSolo() && instMarc() !== null;
-const instEscolha = () => instAplica() ? (instSel || instMarc()) : null;
+const instAplica = () => jet() || (!isUpgrade() && !isRenov() && !vibSolo() && instMarc() !== null);
+const instEscolha = () => jet() ? 'SB' : instAplica() ? (instSel || instMarc()) : null;
 function instDet() {
+  if (jet()) return { itens: [{ t: 'Instalação plug and play do módulo de telemetria', v: jetInst() }], total: jetInst() };
   if (bf()) return { itens: [{ t: 'Instalação — Black Friday', v: 0 }], total: 0 };   // instalação por conta da SAFEBOAT
   const f = fleet();
   const boats = f ? (Number(f.boats) || 0) : 1;
@@ -1941,7 +1966,7 @@ const prazoTxt = () => instEscolha() === 'PROPRIO' ? 'kit enviado ao seu instala
 /* Linha da instalação no resumo do pagamento */
 function instLinhaHTML() {
   const e = instEscolha();
-  if (e === 'SB') return '<div>Instalação <span style="color:#8A8F9C">(instaladores SAFEBOAT)</span> <b style="float:right;margin-left:26px">' + fmtBRL(instValor()) + '</b></div>';
+  if (e === 'SB') return '<div>Instalação <span style="color:#8A8F9C">(' + (jet() ? 'plug and play' : 'instaladores SAFEBOAT') + ')</span> <b style="float:right;margin-left:26px">' + fmtBRL(instValor()) + '</b></div>';
   if (e === 'PROPRIO') return '<div>Instalação <span style="color:#8A8F9C">(seu instalador)</span> <b style="float:right;margin-left:26px">—</b></div>';
   return '';
 }
@@ -2399,11 +2424,12 @@ function render() {
       '<div class="chips">' +
         '<span class="chip">📅 ' + fmtData(p.created_at) + '</span>' +
         '<span class="chip">⏳ Válida até ' + validade + '</span>' +
-        '<span class="chip">' + (fidel() ? '🤝 Ativação isenta · permanência de ' + fidel() + ' meses' : vibSolo() ? '📳 VIB — monitoramento preditivo' : (jaInst() ? '✅ Sistema já instalado — início da assinatura' : '🔧 ' + (renov ? '🔄 Renovação de assinatura' : upg ? (aditivo() ? '➕ Upgrade — novos equipamentos' : '⬆ Upgrade — acesso à rede NMEA') : esc((REDES[p.rede] || {}).label || '')))) + '</span>' +
+        '<span class="chip">' + (jet() ? '🌊 Jet ski — rastreio e dados do motor' : fidel() ? '🤝 Ativação isenta · permanência de ' + fidel() + ' meses' : vibSolo() ? '📳 VIB — monitoramento preditivo' : (jaInst() ? '✅ Sistema já instalado — início da assinatura' : '🔧 ' + (renov ? '🔄 Renovação de assinatura' : upg ? (aditivo() ? '➕ Upgrade — novos equipamentos' : '⬆ Upgrade — acesso à rede NMEA') : esc((REDES[p.rede] || {}).label || '')))) + '</span>' +
       '</div>' +
     '</div><img class="art" src="img/recursos.jpg" alt="SAFEBOAT no barco"></div></div>' +
     '<main>' +
-    (vibSolo() ? '<div style="height:72px"></div>' :   // exclusivo VIB: espaçador compensa o main subir sobre o hero (margin-top:-56px)
+    (jet() ? '<div style="height:72px"></div>' + jetSecoesHTML() :   // jet ski: seções próprias no lugar do kit e do que é monitorado no barco
+    vibSolo() ? '<div style="height:72px"></div>' :   // exclusivo VIB: espaçador compensa o main subir sobre o hero (margin-top:-56px)
     '<section><h2>Por que SAFEBOAT</h2><div class="feats">' +
       '<div class="feat"><img src="img/telemetria.jpg" alt="Telemetria de motores e parâmetros-chave"></div>' +
       '<div class="feat"><img src="img/cerca.jpg" alt="Rastreamento e cerca virtual com alarme de âncora"></div>' +
@@ -2484,13 +2510,14 @@ function compLinhas() {
   if (isRenov()) L.push({ t: 'Renovação da assinatura' + nBarcos, s: Number(p.valor) && baseItens.length ? 'inclui ' + baseItens.join(' e ') : 'sem alteração no sistema instalado', u: Number(p.valor) || 0, m: planoValor('mensal') });
   else if (aditivo()) { /* só os opcionais: a assinatura vigente não entra */ }
   else if (isUpgrade()) L.push({ t: 'Upgrade do seu SAFEBOAT' + nBarcos, s: (baseItens.length ? baseItens.join(' e ') + ' · ' : '') + 'assinatura no mesmo valor de hoje', u: Number(p.valor) || 0, m: planoValor('mensal') });
+  else if (jet()) L.push({ t: 'SAFEBOAT para jet ski', s: 'módulo de telemetria em comodato + rastreio e dados do motor', u: Number(p.valor) || 0, uTxt: Number(p.valor) ? '' : 'Isenta 🎁', m: planoValor('mensal') });
   else if (!vibSolo()) L.push({ t: 'Sistema SAFEBOAT' + nBarcos, s: jaInst() ? 'equipamentos já instalados (comodato) + monitoramento 24 h' : f ? 'kit de cada barco conforme a rede + monitoramento 24 h' : 'kit completo em comodato + monitoramento 24 h', u: Number(p.valor) || 0, uTxt: Number(p.valor) ? '' : 'Isenta 🎁', m: planoValor('mensal') });
   if (cams()) L.push({ t: 'Câmera' + (cams() > 1 ? 's' : '') + ' Wi-Fi Full HD · ' + cams(), u: camImpl(), m: camAssin('mensal') });
   if (vibs()) L.push({ t: 'VIB · ' + maqTxt(vibs()), s: 'sensor de vibração com IA', u: vibImpl(), uTxt: vibIsento() ? 'Isenta 🎁' : '', m: vibAssin('mensal') });
   if (combos()) L.push({ t: 'Combo Motor Completo · ' + combos(), s: 'VIB + câmera térmica por motor', u: comboImpl(), uTxt: comboImpl() ? '' : 'Isenta 🎁', m: comboAssin('mensal') });
   if (terms()) L.push({ t: 'Câmera' + (terms() > 1 ? 's' : '') + ' térmica' + (terms() > 1 ? 's' : '') + ' com IA · ' + terms(), s: termCortesia() ? 'cortesia SAFEBOAT, sem acréscimo na assinatura' : termIsento() ? '' : 'preço de lançamento', u: termImpl(), uTxt: termCortesia() ? 'Cortesia 🎁' : termIsento() ? 'Isenta 🎁' : '', m: termAssin('mensal'), mTxt: termCortesia() ? 'Cortesia 🎁' : '' });
   const e = instEscolha();
-  if (e === 'SB') L.push({ t: 'Instalação', s: 'pelos instaladores SAFEBOAT, em até 30 dias', u: instValor(), m: 0 });
+  if (e === 'SB') L.push({ t: 'Instalação', s: jet() ? 'plug and play, não invasiva, em até 30 dias' : 'pelos instaladores SAFEBOAT, em até 30 dias', u: instValor(), uTxt: instValor() ? '' : 'sem custo', m: 0 });
   if (e === 'PROPRIO') L.push({ t: 'Instalação', s: 'pelo seu instalador — enviamos o kit', u: 0, uTxt: 'sem custo', m: 0 });
   return L;
 }
@@ -2500,7 +2527,7 @@ function novaInvestHTML() {
   const linhas = L.map((l) => '<tr><td>' + esc(l.t) + (l.s ? '<small>' + esc(l.s) + '</small>' : '') + '</td><td>' + cel(l.u, l.uTxt) + '</td><td>' + cel(l.m, l.mTxt) + '</td></tr>').join('');
   const dU = Math.round((implValor() - unicoCom()) * 100) / 100, dM = Math.round((assinValor('mensal') - assinCom('mensal')) * 100) / 100;
   const desc = multiPct() ? '<tr class="desc"><td>Desconto multi-barco · ' + String(multiPct()).replace('.', ',') + '%<small>por contratar mais de uma embarcação</small></td><td>' + (dU ? '− ' + fmtBRL(dU) : '—') + '</td><td>' + (dM ? '− ' + fmtBRL(dM) : '—') + '</td></tr>' : '';
-  const passo = instAplica() ? '<span class="passo">2</span>' : '';
+  const passo = (instAplica() && !jet()) ? '<span class="passo">2</span>' : '';
   const unico = unicoCom();
   const partes = (plano) => (unico ? unicoNome() + ' + ' : '') + (plano === 'anual' ? 'anuidade (12 meses)' : '1ª mensalidade');
   const depois = fleetB2B() ? 'Depois, faturamento mensal.' : 'Depois, débito mensal no cartão.';
@@ -2535,7 +2562,7 @@ function novaInvestHTML() {
 
 /* Pergunta da qualificação: quem instala o SAFEBOAT no barco. */
 function instSecaoHTML() {
-  if (!instAplica()) return '';
+  if (!instAplica() || jet()) return '';   // jet ski: instalação fixa, sem escolha
   const d = instDet();
   const e = instEscolha();
   const det = d.itens.map((i) => '<div><span>' + esc(i.t) + '</span><b>' + fmtBRL(i.v) + '</b></div>').join('');
@@ -3060,7 +3087,7 @@ async function aceitarProposta() {
   const btn = document.getElementById('btnAceitar');
   if (recorrenciaObrigatoria(planoSel)) pagSel = 'cartao';   // mensal: cartão obrigatório
   btn.disabled = true; btn.textContent = 'Registrando aceite…';
-  if (instAplica()) {
+  if (instAplica() && !jet()) {
     // grava a escolha de instalação no marcador #INST (RPC prop_instalacao).
     // Se o banco ainda não tiver a função, a escolha fica no contrato assinado.
     try { await rpc('prop_instalacao', { n: ref.n, t: ref.t, p_inst: instEscolha() }); } catch (e) { /* segue com o aceite */ }

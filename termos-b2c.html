@@ -255,6 +255,9 @@ const fmtBRL = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', cur
    kit enviado ao instalador da CONTRATANTE. Mesma regra da página da proposta. */
 function instKit(p, fl) {
   const kit = String(p.kit || '').split(' + ');
+  /* #JET=<instalação>: SAFEBOAT para jet ski — instalação plug and play do módulo de telemetria, taxa fixa (padrão R$ 800) */
+  const tj = kit.find((k) => k === '#JET' || k.indexOf('#JET=') === 0);
+  if (tj) { const nj = tj.indexOf('=') > 0 ? Number(tj.slice(5)) : NaN; const vj = nj >= 0 ? nj : 800; return { modo: 'SB', total: vj, txt: 'instalação plug and play do módulo de telemetria ' + fmtBRL(vj) }; }
   const t = kit.find((k) => k.indexOf('#INST=') === 0);
   const v = t ? t.slice(6).toUpperCase() : '';
   if ((v !== 'SB' && v !== 'PROPRIO') || kit.includes('#UPGRADE') || kit.includes('#RENOVACAO') || kit.includes('#VIBSOLO')) return null;
