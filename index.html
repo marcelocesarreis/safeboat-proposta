@@ -53,7 +53,7 @@
   .eqcard img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 10px; background: #2D324B; border: 1px solid #E3E5EB; }
   .eqcard .icon { width: 100%; aspect-ratio: 1/1; border-radius: 10px; background: #2D324B; color: #fff; font-size: 44px; display: flex; align-items: center; justify-content: center; }
   .eqcard b { display: block; margin-top: 10px; font-size: 12.5px; color: #2D324B; }
-  .eqcard img[src$="eq-camera.png"], .eqcard img[src$="eq-sirene.svg"], .eqcard img[src$="eq-vib.png"], .eqcard img[src$="eq-termica.jpg"], .eqcard img[src$="eq-telemetria.jpg"] { background: #fff; object-fit: contain; padding: 8px; }
+  .eqcard img[src$="eq-camera.png"], .eqcard img[src$="eq-sirene.svg"], .eqcard img[src$="eq-vib.png"], .eqcard img[src$="eq-termica.jpg"], .eqcard img[src$="eq-telemetria.jpg"], .eqcard img[src$="eq-presenca.jpg"] { background: #fff; object-fit: contain; padding: 8px; }
   .cam-wrap { display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: start; }
   .cam-img { align-self: start; }
   .cam-tx p { margin: 2px 0 12px; font-size: 14px; color: #3A3F4E; line-height: 1.6; }
@@ -1840,7 +1840,27 @@ const termUnitAdic = (plano) => fleetB2B() ? (plano === 'anual' ? TERM_B2B.anual
 const termAssin = (plano) => { const n = terms(); if (!n || termCortesia()) return 0; const r = combos() > 0 ? n * termUnitAdic(plano) : termUnit1(plano) + (n - 1) * termUnitAdic(plano); return Math.round(r * 100) / 100; };
 const comboUnit = (plano) => fleetB2B() ? (plano === 'anual' ? COMBO_B2B.anual : COMBO_B2B.mensal) : (plano === 'anual' ? COMBO.anual : COMBO.mensal);
 const comboAssin = (plano) => Math.round(combos() * comboUnit(plano) * 100) / 100;
-const termTotalCams = () => terms() + combos();   // câmeras térmicas físicas (as do combo incluídas)
+const termTotalCams = () => terms() + combos();
+/* Alarme de bordo — sensor de presença sem fio (#PRES=n): com o alarme ativado no app, o sensor detecta
+   presença a bordo, avisa o cliente e dispara a sirene. Ativação R$ 300 por sensor; assinatura
+   + R$ 39,90/mês ou + R$ 399,00/ano por sensor (anual = 10 meses). Sem taxa de instalação. */
+const PRES = { nome: 'Sensor de presença sem fio', impl: 300, mensal: 39.90, anual: 399.00, img: 'img/eq-presenca.jpg' };
+function presN() { const t = String(p.kit || '').split(' + ').find((k) => k.indexOf('#PRES=') === 0); return t ? Math.min(99, Math.max(0, parseInt(t.slice(6), 10) || 0)) : 0; }
+const presImpl = () => presN() * PRES.impl;
+const presAssin = (plano) => Math.round(presN() * (plano === 'anual' ? PRES.anual : PRES.mensal) * 100) / 100;
+function presSecaoHTML() {
+  const n = presN();
+  if (!n) return '';
+  return '<section><h2>Alarme de bordo — sensor de presença sem fio <span style="font-size:13px;font-weight:700;color:#2264BE">· opcional</span></h2>' +
+    '<div class="cam-wrap">' +
+      '<div class="eqcard cam-img"><img src="' + PRES.img + '" alt="' + esc(PRES.nome) + '"><b>' + esc(PRES.nome) + (n > 1 ? ' · ' + n + '×' : '') + '</b></div>' +
+      '<div class="cam-tx">' +
+        '<p><b>Seu barco avisa quando alguém sobe a bordo.</b> Ative o alarme pelo app e o sensor de presença passa a detectar qualquer presença a bordo. Se houver movimento, você é avisado no celular e a sirene dispara no barco.</p>' +
+        '<div class="cam-req" style="background:#EEF3FB;border-color:#C6D8F2;color:#16335E">📡 <b>Sem fio.</b> O sensor é instalado sem passar cabos pelo barco, e você liga e desliga o alarme pelo app.</div>' +
+        inclHTML() +
+      '</div>' +
+    '</div></section>';
+}   // câmeras térmicas físicas (as do combo incluídas)
 /* Proposta EXCLUSIVA do VIB: só os sensores — sem kit base nem assinatura de R$249 */
 const vibSolo = () => String(p.kit || '').split(' + ').indexOf('#VIBSOLO') !== -1;
 /* Aditivo (#UPGRADE + #ADITIVO): cliente já assinante que adiciona opcionais. A assinatura
@@ -1912,6 +1932,7 @@ function itensImpl(comCameras) {
   if (vibs()) l.push('VIB em ' + maqTxt(vibs()));
   if (combos()) l.push('Combo Motor Completo (VIB + térmica) em ' + combos() + ' motor' + (combos() > 1 ? 'es' : ''));
   if (terms()) l.push(terms() + ' câmera' + (terms() > 1 ? 's' : '') + ' térmica' + (terms() > 1 ? 's' : '') + (combos() ? ' adicional' + (terms() > 1 ? 'is' : '') : ''));
+  if (presN()) l.push(presN() + ' sensor' + (presN() > 1 ? 'es' : '') + ' de presença');
   return l;
 }
 const listaImpl = (comCameras) => {
@@ -1922,7 +1943,7 @@ const listaImpl = (comCameras) => {
 const camAssin = (plano) => cams() * (plano === 'anual' ? CAMERA.anual : CAMERA.mensal); // acréscimo na assinatura (anual = 10 meses)
 /* Taxa de ATIVAÇÃO (antiga "implementação"): cobre o hardware cedido em comodato
    (sistema + câmeras + VIB + térmica + combo). */
-const ativValor = () => Math.round((Number(p.valor) + camImpl() + vibImpl() + termImpl() + comboImpl()) * 100) / 100;
+const ativValor = () => Math.round((Number(p.valor) + camImpl() + vibImpl() + termImpl() + comboImpl() + presImpl()) * 100) / 100;
 const ativIsento = () => ativValor() === 0;
 /* Taxa de INSTALAÇÃO — rede de instaladores SAFEBOAT. Marcador #INST=SB (instaladores
    SAFEBOAT instalam) ou #INST=PROPRIO (kit completo enviado ao instalador do cliente).
@@ -1984,7 +2005,7 @@ function planoValor(plano) {
 /* Assinatura TOTAL do plano — já com a mensalidade/anuidade das câmeras embutida.
    O cliente vê um número só (ex.: 249 + 29,90 = 278,90); o detalhe por câmera
    fica na seção da câmera, para o total não ficar fragmentado. */
-const assinValor = (plano) => Math.round((planoValor(plano) + camAssin(plano) + vibAssin(plano) + termAssin(plano) + comboAssin(plano)) * 100) / 100;
+const assinValor = (plano) => Math.round((planoValor(plano) + camAssin(plano) + vibAssin(plano) + termAssin(plano) + comboAssin(plano) + presAssin(plano)) * 100) / 100;
 /* Economia do plano anual: 12 mensalidades completas menos a anuidade —
    com câmeras e VIB o desconto real cresce (2 mensalidades de TUDO). */
 const economiaAnual = () => 12 * assinValor('mensal') - assinValor('anual');
@@ -2053,7 +2074,8 @@ function camKitCards() {
   return (n ? '<div class="eqcard"><img src="' + CAMERA.img + '" alt="' + esc(CAMERA.nome) + '"><b>' + esc(CAMERA.nome) + (n > 1 ? ' · ' + n + '×' : '') + '</b></div>' : '') +
     (nv ? '<div class="eqcard"><img src="' + VIB.img + '" alt="' + esc(VIB.nome) + '"><b>' + esc(VIB.nome) + ' · ' + nv + ' motor' + (nv > 1 ? 'es' : '') + '</b></div>' : '') +
     (combos() ? '<div class="eqcard"><img src="' + VIB.img + '" alt="VIB"><b>Combo Motor Completo · ' + combos() + ' motor' + (combos() > 1 ? 'es' : '') + '</b></div>' : '') +
-    (termTotalCams() ? '<div class="eqcard"><img src="' + TERM.img + '" alt="' + esc(TERM.nome) + '"><b>' + esc(TERM.nome) + ' · ' + termTotalCams() + '×</b></div>' : '');
+    (termTotalCams() ? '<div class="eqcard"><img src="' + TERM.img + '" alt="' + esc(TERM.nome) + '"><b>' + esc(TERM.nome) + ' · ' + termTotalCams() + '×</b></div>' : '') +
+    (presN() ? '<div class="eqcard"><img src="' + PRES.img + '" alt="' + esc(PRES.nome) + '"><b>' + esc(PRES.nome) + (presN() > 1 ? ' · ' + presN() + '×' : '') + '</b></div>' : '');
 }
 
 /* Seção da câmera opcional — aparece sempre que o vendedor incluiu câmeras
@@ -2222,8 +2244,9 @@ function camAssinNota(plano) {
   if (vibs()) partes.push('VIB ' + maqTxt(vibs()));
   if (combos()) partes.push('Combo Motor Completo ×' + combos());
   if (terms() && !termCortesia()) partes.push('térmica ×' + terms());
+  if (presN()) partes.push('alarme de bordo' + (presN() > 1 ? ' ×' + presN() : ''));
   if (!partes.length) return '';
-  const extras = Math.round((camAssin(plano) + vibAssin(plano) + termAssin(plano) + comboAssin(plano)) * 100) / 100;
+  const extras = Math.round((camAssin(plano) + vibAssin(plano) + termAssin(plano) + comboAssin(plano) + presAssin(plano)) * 100) / 100;
   return '<div style="margin-top:7px;color:#2264BE;font-weight:700">Já inclui ' + partes.join(' + ') +
     ' (' + fmtBRL(planoValor(plano)) + ' + ' + fmtBRL(extras) + ')</div>';
 }
@@ -2456,6 +2479,7 @@ function render() {
           '<div class="moncard"><b>🛥 Embarcação e segurança</b><ul>' + MONITORAVEIS_BASE.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul></div>' +
         '</div></section>')) +
     camSecaoHTML() +
+    presSecaoHTML() +
     vibSecaoHTML() +
     termSecaoHTML() +
     instSecaoHTML() +
@@ -2512,6 +2536,7 @@ function compLinhas() {
   else if (jet()) L.push({ t: 'SAFEBOAT para jet ski', s: 'módulo de telemetria em comodato + rastreio e dados do motor', u: Number(p.valor) || 0, uTxt: Number(p.valor) ? '' : 'Isenta 🎁', m: planoValor('mensal') });
   else if (!vibSolo()) L.push({ t: 'Sistema SAFEBOAT' + nBarcos, s: jaInst() ? 'equipamentos já instalados (comodato) + monitoramento 24 h' : f ? 'kit de cada barco conforme a rede + monitoramento 24 h' : 'kit completo em comodato + monitoramento 24 h', u: Number(p.valor) || 0, uTxt: Number(p.valor) ? '' : 'Isenta 🎁', m: planoValor('mensal') });
   if (cams()) L.push({ t: 'Câmera' + (cams() > 1 ? 's' : '') + ' Wi-Fi Full HD · ' + cams(), u: camImpl(), m: camAssin('mensal') });
+  if (presN()) L.push({ t: 'Alarme de bordo · ' + presN() + ' sensor' + (presN() > 1 ? 'es' : '') + ' de presença', s: 'sem fio — avisa no app e dispara a sirene', u: presImpl(), m: presAssin('mensal') });
   if (vibs()) L.push({ t: 'VIB · ' + maqTxt(vibs()), s: 'sensor de vibração com IA', u: vibImpl(), uTxt: vibIsento() ? 'Isenta 🎁' : '', m: vibAssin('mensal') });
   if (combos()) L.push({ t: 'Combo Motor Completo · ' + combos(), s: 'VIB + câmera térmica por motor', u: comboImpl(), uTxt: comboImpl() ? '' : 'Isenta 🎁', m: comboAssin('mensal') });
   if (terms()) L.push({ t: 'Câmera' + (terms() > 1 ? 's' : '') + ' térmica' + (terms() > 1 ? 's' : '') + ' com IA · ' + terms(), s: termCortesia() ? 'cortesia SAFEBOAT, sem acréscimo na assinatura' : termIsento() ? '' : 'preço de lançamento', u: termImpl(), uTxt: termCortesia() ? 'Cortesia 🎁' : termIsento() ? 'Isenta 🎁' : '', m: termAssin('mensal'), mTxt: termCortesia() ? 'Cortesia 🎁' : '' });
@@ -2797,11 +2822,13 @@ function pagamentoHTML() {
   const linhaCamImpl = (cams() ? '<div>Câmera' + (cams() > 1 ? 's' : '') + ' (' + cams() + ') · ativação <b style="float:right;margin-left:26px">' + fmtBRL(camImpl()) + '</b></div>' : '') +
     (vibs() ? '<div>VIB (' + maqTxt(vibs()) + ') · ativação <b style="float:right;margin-left:26px">' + (vibIsento() ? 'Isenta 🎁' : fmtBRL(vibImpl())) + '</b></div>' : '') +
     (combos() ? '<div>Combo Motor Completo (' + combos() + ') · ativação <b style="float:right;margin-left:26px">' + (comboImpl() ? fmtBRL(comboImpl()) : 'Isenta 🎁') + '</b></div>' : '') +
-    (terms() ? '<div>Câmera térmica (' + terms() + ') · ativação <b style="float:right;margin-left:26px">' + (termCortesia() ? 'Cortesia 🎁' : termIsento() ? 'Isenta 🎁' : fmtBRL(termImpl())) + '</b></div>' : '');
+    (terms() ? '<div>Câmera térmica (' + terms() + ') · ativação <b style="float:right;margin-left:26px">' + (termCortesia() ? 'Cortesia 🎁' : termIsento() ? 'Isenta 🎁' : fmtBRL(termImpl())) + '</b></div>' : '') +
+    (presN() ? '<div>Sensor de presença (' + presN() + ') · ativação <b style="float:right;margin-left:26px">' + fmtBRL(presImpl()) + '</b></div>' : '');
   const linhaCamAssin = ((cams() && plano) ? '<div>Câmera' + (cams() > 1 ? 's' : '') + ' · acréscimo na assinatura <b style="float:right;margin-left:26px">' + fmtBRL(camAssin(p.plano)) + '</b></div>' : '') +
     ((vibs() && plano) ? '<div>VIB · acréscimo na assinatura <b style="float:right;margin-left:26px">' + fmtBRL(vibAssin(p.plano)) + '</b></div>' : '') +
     ((combos() && plano) ? '<div>Combo Motor Completo · acréscimo na assinatura <b style="float:right;margin-left:26px">' + fmtBRL(comboAssin(p.plano)) + '</b></div>' : '') +
-    ((terms() && plano) ? '<div>Câmera térmica · acréscimo na assinatura <b style="float:right;margin-left:26px">' + (termCortesia() ? 'Cortesia 🎁' : fmtBRL(termAssin(p.plano))) + '</b></div>' : '');
+    ((terms() && plano) ? '<div>Câmera térmica · acréscimo na assinatura <b style="float:right;margin-left:26px">' + (termCortesia() ? 'Cortesia 🎁' : fmtBRL(termAssin(p.plano))) + '</b></div>' : '') +
+    ((presN() && plano) ? '<div>Alarme de bordo · acréscimo na assinatura <b style="float:right;margin-left:26px">' + fmtBRL(presAssin(p.plano)) + '</b></div>' : '');
   const resumo = renov
     ? '<div style="display:inline-block;text-align:left;margin:6px auto 2px;font-size:13px;color:#3A3F4E">' +
         (Number(p.valor) ? '<div>' + (listaImpl(false) || 'Ativação') + ' · ativação <b style="float:right;margin-left:26px">' + fmtBRL(p.valor) + '</b></div>' : '') +
@@ -2820,10 +2847,10 @@ function pagamentoHTML() {
       '</div>'
     : '<div style="display:inline-block;text-align:left;margin:6px auto 2px;font-size:13px;color:#3A3F4E">' +
         '<div>Ativação <span style="color:#8A8F9C">(hardware em comodato)</span> <b style="float:right;margin-left:26px">' + (ativIsento() ? 'Isenta 🎁' : fmtBRL(ativValor())) + '</b></div>' +
-        ((cams() || vibs() || terms() || combos()) && !vibSolo() && !aditivo() ? '<div style="font-size:11.5px;color:#8A8F9C;margin:-2px 0 5px">kit do sistema ' + fmtBRL(p.valor) + (cams() ? ' + ' + cams() + ' câmera' + (cams() > 1 ? 's' : '') + ' ' + fmtBRL(camImpl()) : '') + (vibs() ? ' + VIB ' + (vibIsento() ? 'isenta' : fmtBRL(vibImpl())) : '') + (combos() ? ' + combo ' + (comboImpl() ? fmtBRL(comboImpl()) : 'isento') : '') + (terms() ? ' + térmica ' + (termCortesia() ? 'cortesia' : termIsento() ? 'isenta' : fmtBRL(termImpl())) : '') + '</div>' : '') +
+        ((cams() || vibs() || terms() || combos() || presN()) && !vibSolo() && !aditivo() ? '<div style="font-size:11.5px;color:#8A8F9C;margin:-2px 0 5px">kit do sistema ' + fmtBRL(p.valor) + (cams() ? ' + ' + cams() + ' câmera' + (cams() > 1 ? 's' : '') + ' ' + fmtBRL(camImpl()) : '') + (vibs() ? ' + VIB ' + (vibIsento() ? 'isenta' : fmtBRL(vibImpl())) : '') + (combos() ? ' + combo ' + (comboImpl() ? fmtBRL(comboImpl()) : 'isento') : '') + (terms() ? ' + térmica ' + (termCortesia() ? 'cortesia' : termIsento() ? 'isenta' : fmtBRL(termImpl())) : '') + (presN() ? ' + sensor de presença ' + fmtBRL(presImpl()) : '') + '</div>' : '') +
         instLinhaHTML() +
         (plano ? '<div>Assinatura ' + plano.label.toLowerCase() + (p.plano === 'anual' ? ' (anuidade integral)' : ' (1ª mensalidade)') + ' <b style="float:right;margin-left:26px">' + fmtBRL(assinValor(p.plano)) + '</b></div>' : '') +
-        (((cams() || vibs() || terms() || combos()) && plano && !vibSolo() && !aditivo()) ? '<div style="font-size:11.5px;color:#8A8F9C;margin:-2px 0 5px">assinatura ' + fmtBRL(planoValor(p.plano)) + (cams() ? ' + câmeras ' + fmtBRL(camAssin(p.plano)) : '') + (vibs() ? ' + VIB ' + fmtBRL(vibAssin(p.plano)) : '') + (combos() ? ' + combo ' + fmtBRL(comboAssin(p.plano)) : '') + (terms() ? ' + térmica ' + (termCortesia() ? 'cortesia' : fmtBRL(termAssin(p.plano))) : '') + '</div>' : '') +
+        (((cams() || vibs() || terms() || combos() || presN()) && plano && !vibSolo() && !aditivo()) ? '<div style="font-size:11.5px;color:#8A8F9C;margin:-2px 0 5px">assinatura ' + fmtBRL(planoValor(p.plano)) + (cams() ? ' + câmeras ' + fmtBRL(camAssin(p.plano)) : '') + (vibs() ? ' + VIB ' + fmtBRL(vibAssin(p.plano)) : '') + (combos() ? ' + combo ' + fmtBRL(comboAssin(p.plano)) : '') + (terms() ? ' + térmica ' + (termCortesia() ? 'cortesia' : fmtBRL(termAssin(p.plano))) : '') + (presN() ? ' + alarme de bordo ' + fmtBRL(presAssin(p.plano)) : '') + '</div>' : '') +
         (multiPct() ? '<div>Desconto multi-barco (' + multiPct() + '% · mais de uma embarcação) <b style="float:right;margin-left:26px;color:#0B6B4D">− ' + fmtBRL(descontoMulti(p.plano)) + '</b></div>' : '') +
         (p.plano === 'anual' && descPct() ? '<div>Desconto especial (' + descPct() + '% · fechamento na anuidade) <b style="float:right;margin-left:26px;color:#0B6B4D">− ' + fmtBRL(descontoAnual()) + '</b></div>' : '') +
         '<div style="border-top:1px solid #E3E5EB;margin-top:6px;padding-top:6px;font-weight:800;color:#2D324B">Total <span style="float:right;margin-left:26px;font-size:22px">' + fmtBRL(total) + '</span></div>' +
@@ -3037,11 +3064,22 @@ function preencherContratoDOM(doc, ac) {
     set('avComboAssin', fmtBRL(comboAssin(ac.plano)));
   }
 
-  // renumeração da cláusula de total conforme os opcionais presentes (3.6 câmeras · 3.7 VIB · 3.8 térmica · 3.9 combo)
-  if (n > 0 || nv > 0 || ntm > 0 || ncb > 0) {
-    const nt = ncb > 0 ? '3.10' : (ntm > 0 ? '3.9' : (nv > 0 ? '3.8' : '3.7'));
+  // alarme de bordo — sensor de presença (comodato)
+  const np = presN();
+  if (np > 0) {
+    mostrar('clPres'); mostrar('avLinhaPres'); mostrar('avLinhaPresAssin');
+    set('presQtd', String(np));
+    set('presImplVal', fmtBRL(presImpl()) + ' (R$ 300,00 por sensor)');
+    set('presUnitAssin', fmtBRL(anual ? PRES.anual : PRES.mensal) + (anual ? '/ano' : '/mês'));
+    set('presAssinVal', fmtBRL(presAssin(ac.plano)) + (anual ? '/ano' : '/mês'));
+    set('avPresImpl', fmtBRL(presImpl()));
+    set('avPresAssin', fmtBRL(presAssin(ac.plano)));
+  }
+  // renumeração da cláusula de total conforme os opcionais presentes (3.6 câmeras · 3.7 VIB · 3.8 térmica · 3.9 combo · 3.10 alarme de bordo)
+  if (n > 0 || nv > 0 || ntm > 0 || ncb > 0 || np > 0) {
+    const nt = np > 0 ? '3.11' : ncb > 0 ? '3.10' : (ntm > 0 ? '3.9' : (nv > 0 ? '3.8' : '3.7'));
     set('numTotal', nt); set('numTotalA', nt + '.1'); set('numTotalB', nt + '.2');
-    set('numTotalCam', (n > 0 ? ' e 3.6.2' : '') + (nv > 0 ? ' e 3.7.2' : '') + (ntm > 0 ? ' e 3.8.2' : '') + (ncb > 0 ? ' e 3.9.2' : ''));
+    set('numTotalCam', (n > 0 ? ' e 3.6.2' : '') + (nv > 0 ? ' e 3.7.2' : '') + (ntm > 0 ? ' e 3.8.2' : '') + (ncb > 0 ? ' e 3.9.2' : '') + (np > 0 ? ' e 3.10.2' : ''));
   }
 
   // Anexo I — itens cedidos em comodato
@@ -3050,6 +3088,7 @@ function preencherContratoDOM(doc, ac) {
   if (nv > 0) itens.push(nv + ' × Sensor de vibração VIB (um por motor)');
   if (ntm > 0) itens.push(ntm + ' × Câmera térmica com IA' + (ncb > 0 ? ' (adicionais)' : '') + (termCortesia() ? ' (cortesia)' : ''));
   if (ncb > 0) itens.push(ncb + ' × Combo Motor Completo (1 sensor VIB + 1 câmera térmica por motor)');
+  if (presN() > 0) itens.push(presN() + ' × Sensor de presença sem fio (Alarme de bordo)');
   { const kitRedeTxt = (k) => k === 'ativo' ? ' (já instalado e em operação)' : k === 'misto' ? ' (central SAFEBOAT, sensores de fumaça e alagamento, sirene e, conforme o motor de cada embarcação, T NMEA ou conversor J1939-NMEA e cabo NMEA)' : k === 'nmea' ? ' (central SAFEBOAT, sensores de fumaça e alagamento, sirene, T NMEA e cabo NMEA)' : (k === 'can' ? ' (central SAFEBOAT, sensores de fumaça e alagamento, sirene, conversor J1939-NMEA e cabo NMEA)' : ' (central SAFEBOAT, sensores de fumaça e alagamento e sirene)');
     const fl = fleet();   // frota / multi-barco: um kit por embarcação, conforme a rede
     if (fl && fl.lines) fl.lines.forEach((l) => itens.unshift(l.qtd + ' × kit SAFEBOAT — ' + (l.label || l.rede) + kitRedeTxt(l.redeKey || l.rede))); }
