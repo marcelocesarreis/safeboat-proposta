@@ -1959,7 +1959,9 @@ function instMarc() {
   return (v === 'SB' || v === 'PROPRIO') ? v : null;
 }
 const instAplica = () => jet() || (!isUpgrade() && !isRenov() && !vibSolo() && instMarc() !== null);
-const instEscolha = () => jet() ? 'SB' : instAplica() ? (instSel || instMarc()) : null;
+/* Aditivo com #INST=PROPRIO: os novos equipamentos são enviados e o cliente instala por conta própria */
+const adInstProprio = () => aditivo() && instMarc() === 'PROPRIO';
+const instEscolha = () => jet() ? 'SB' : adInstProprio() ? 'PROPRIO' : instAplica() ? (instSel || instMarc()) : null;
 function instDet() {
   if (jet()) return { itens: [{ t: 'Instalação plug and play do módulo de telemetria', v: jetInst() }], total: jetInst() };
   if (bf()) return { itens: [{ t: 'Instalação — Black Friday', v: 0 }], total: 0 };   // instalação por conta da SAFEBOAT
@@ -2196,7 +2198,7 @@ function termSecaoHTML() {
           '<p><b>100% do risco de aquecimento anormal coberto, no layout do seu barco.</b> Não existe casa de máquinas igual à outra: definimos quantas câmeras e onde, para nenhum ponto quente ficar fora da imagem — com 110° de abertura, cada câmera enxerga o compartimento inteiro e, em dois motores com quatro câmeras, cada motor aparece em dois ângulos. Quadros elétricos, eixos e mancais ficam no campo. Mais compartimentos? Entram mais câmeras, todas no mesmo hub e no mesmo app.</p>' +
           '<div class="cam-req" style="background:#EEF3FB;border-color:#C6D8F2;color:#16335E">🔬 <b>Ficha técnica:</b> 32×24 pixels térmicos · campo de visão 110°×75° · faixa medida −40 a 300 °C · exatidão típica ±1 °C · sensibilidade 0,1 °C · até 64 quadros/s · case compacto, alimentado nos 12 V do barco, Wi-Fi para o hub SAFEBOAT.</div>' +
         '</div>' +
-        '<div class="cam-req">📶 <b>Requer 12 V e Wi-Fi a bordo.</b> A câmera transmite pela internet da embarcação — disponibilidade e consumo de dados por conta do usuário. Entrega e instalação em até 30 dias, do Sul do Brasil ao Rio de Janeiro.</div>' +
+        '<div class="cam-req">📶 <b>Requer 12 V e Wi-Fi a bordo.</b> A câmera transmite pela internet da embarcação — disponibilidade e consumo de dados por conta do usuário. ' + (adInstProprio() ? 'Enviamos as câmeras em até 30 dias; a instalação fica por sua conta, com o nosso guia de instalação e validação remota da SAFEBOAT.' : 'Entrega e instalação em até 30 dias, do Sul do Brasil ao Rio de Janeiro.') + '</div>' +
         precoTerm + comboBox +
       '</div>' +
     '</div>' +
@@ -2542,7 +2544,7 @@ function compLinhas() {
   if (terms()) L.push({ t: 'Câmera' + (terms() > 1 ? 's' : '') + ' térmica' + (terms() > 1 ? 's' : '') + ' com IA · ' + terms(), s: termCortesia() ? 'cortesia SAFEBOAT, sem acréscimo na assinatura' : termIsento() ? '' : 'preço de lançamento', u: termImpl(), uTxt: termCortesia() ? 'Cortesia 🎁' : termIsento() ? 'Isenta 🎁' : '', m: termAssin('mensal'), mTxt: termCortesia() ? 'Cortesia 🎁' : '' });
   const e = instEscolha();
   if (e === 'SB') L.push({ t: 'Instalação', s: jet() ? 'plug and play, não invasiva, em até 30 dias' : 'pelos instaladores SAFEBOAT, em até 30 dias', u: instValor(), uTxt: instValor() ? '' : 'sem custo', m: 0 });
-  if (e === 'PROPRIO') L.push({ t: 'Instalação', s: 'pelo seu instalador — enviamos o kit', u: 0, uTxt: 'sem custo', m: 0 });
+  if (e === 'PROPRIO') L.push({ t: 'Instalação', s: adInstProprio() ? 'por sua conta — enviamos os equipamentos com o guia de instalação' : 'pelo seu instalador — enviamos o kit', u: 0, uTxt: 'sem custo', m: 0 });
   return L;
 }
 function novaInvestHTML() {
@@ -2559,7 +2561,7 @@ function novaInvestHTML() {
     ? '<div class="invest-hint">Seu contrato SAFEBOAT venceu. Renove a assinatura para continuar com o monitoramento ativo.</div>'
     : (aditivo() ? '<div class="invest-hint">Você já é cliente SAFEBOAT. <b>Sua assinatura atual continua igual</b> — os valores abaixo são apenas o que este upgrade acrescenta.</div>'
     : (isUpgrade() ? '<div class="invest-hint">Você já é cliente SAFEBOAT. O upgrade tem um pagamento único e a sua assinatura passa a ser contratada pelo sistema.</div>' : ''));
-  const notaUso = isRenov() ? 'O monitoramento continua ativo, sem interrupção.' : (aditivo() ? 'Os novos equipamentos passam a valer depois da instalação. Sua assinatura atual não muda.' : isUpgrade() ? 'As novas leituras passam a valer depois da instalação.' : jaInst() ? 'O sistema já está instalado: a assinatura passa a valer a partir do pagamento, sem interrupção do monitoramento.' : 'O período de uso só começa a contar depois da instalação e ativação do sistema.');
+  const notaUso = isRenov() ? 'O monitoramento continua ativo, sem interrupção.' : (aditivo() ? (adInstProprio() ? 'A instalação fica por sua conta: enviamos os equipamentos com o guia de instalação. ' : '') + 'Os novos equipamentos passam a valer depois da instalação. Sua assinatura atual não muda.' : isUpgrade() ? 'As novas leituras passam a valer depois da instalação.' : jaInst() ? 'O sistema já está instalado: a assinatura passa a valer a partir do pagamento, sem interrupção do monitoramento.' : 'O período de uso só começa a contar depois da instalação e ativação do sistema.');
   return intro + '<div style="overflow-x:auto"><table class="comp">' +
       '<thead><tr><th>O que está incluído</th><th>Pagamento único</th><th>Por mês</th></tr></thead><tbody>' +
       linhas + desc +
@@ -2737,7 +2739,7 @@ function renderAceite() {
       '<div class="okbox">✅<div class="big">Proposta aceita!</div>' +
       '<div style="margin-top:6px;color:#3A3F4E;font-size:13.5px">Aceita por <b>' + esc(p.aceite_nome || p.cliente) + '</b>' +
       (p.aceite_at ? ' em ' + fmtData(String(p.aceite_at).slice(0, 10)) : '') +
-      (p.plano && PLANOS[p.plano] ? ' · Plano ' + PLANOS[p.plano].label + ' (' + fmtBRL(planoValor(p.plano)) + PLANOS[p.plano].sufixo + ')' : '') + '</div>' +
+      (p.plano && PLANOS[p.plano] ? ' · Plano ' + PLANOS[p.plano].label + ' (' + (aditivo() ? 'acréscimo de ' + fmtBRL(assinValor(p.plano)) : fmtBRL(vibSolo() ? assinValor(p.plano) : planoValor(p.plano))) + PLANOS[p.plano].sufixo + ')' : '') + '</div>' +
       (p.aceite_email ? '<div style="margin-top:4px;font-size:12.5px;color:#4E5666">📧 Uma via do contrato será enviada para <b>' + esc(p.aceite_email) + '</b> — este e-mail também será seu acesso ao app SAFEBOAT.</div>' : '') +
       '<div style="margin-top:4px;font-size:12.5px;color:#4E5666">Contrato: <a href="' + termosUrl + '" target="_blank" style="color:#2264BE;font-weight:700">termos de uso aceitos</a></div>' +
       '<a href="contrato.html?p=' + ref.n + '-' + ref.t + '" target="_blank" style="display:inline-block;margin-top:14px;background:#2D324B;color:#fff;text-decoration:none;border-radius:10px;padding:11px 20px;font-size:13.5px;font-weight:700">📜 Ver contrato assinado (PDF)</a></div>' +
@@ -2860,7 +2862,7 @@ function pagamentoHTML() {
     : renov
     ? '<div style="margin-top:14px;font-size:12.5px;color:#4E5666;background:#F4F5F8;border-radius:10px;padding:10px 14px;text-align:left">🔄 Renovação sem alteração no sistema — o monitoramento continua ativo pelo período contratado.</div>'
     : '<div style="margin-top:14px;font-size:12.5px;color:#4E5666;background:#F4F5F8;border-radius:10px;padding:10px 14px;text-align:left">' +
-        (instEscolha() === 'PROPRIO' ? '📦 <b>Kit completo enviado ao seu instalador</b> após a confirmação do pagamento — o monitoramento é ativado após a instalação, com validação remota da SAFEBOAT.<br>' : ((fidel() && fleetB2B()) ? '⏱ <b>Instalação por lotes</b>, em datas combinadas, em até 45 dias por lote' : '⏱ <b>Instalação em até 30 dias</b> a partir da data do pagamento' + (instEscolha() === 'SB' ? ', pela rede de instaladores SAFEBOAT' : '')) + '.<br>') +
+        (adInstProprio() ? '📦 <b>Equipamentos enviados</b> após a confirmação do pagamento — a instalação fica por sua conta, com validação remota da SAFEBOAT.<br>' : instEscolha() === 'PROPRIO' ? '📦 <b>Kit completo enviado ao seu instalador</b> após a confirmação do pagamento — o monitoramento é ativado após a instalação, com validação remota da SAFEBOAT.<br>' : ((fidel() && fleetB2B()) ? '⏱ <b>Instalação por lotes</b>, em datas combinadas, em até 45 dias por lote' : '⏱ <b>Instalação em até 30 dias</b> a partir da data do pagamento' + (instEscolha() === 'SB' ? ', pela rede de instaladores SAFEBOAT' : '')) + '.<br>') +
         (aditivo() ? '📅 Os novos equipamentos passam a valer <b>após a instalação</b>. Sua assinatura atual não muda — o acréscimo é cobrado à parte.' : upg ? '📅 A leitura passa a valer <b>após a instalação</b>. Assinatura no mesmo valor de hoje, agora contratada pelo sistema.' : '📅 O período de uso da assinatura passa a valer <b>somente após a instalação e ativação</b> do sistema.') +
       '</div>';
   let inner;

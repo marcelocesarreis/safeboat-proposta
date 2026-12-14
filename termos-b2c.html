@@ -274,6 +274,7 @@ function instKit(p, fl) {
   if (tj) { const nj = tj.indexOf('=') > 0 ? Number(tj.slice(5)) : NaN; const vj = nj >= 0 ? nj : 800; return { modo: 'SB', total: vj, txt: 'instalação plug and play do módulo de telemetria ' + fmtBRL(vj) }; }
   const t = kit.find((k) => k.indexOf('#INST=') === 0);
   const v = t ? t.slice(6).toUpperCase() : '';
+  if (v === 'PROPRIO' && kit.includes('#ADITIVO')) return { modo: v, total: 0, txt: '' };   // aditivo: equipamentos enviados, instalação pela CONTRATANTE
   if ((v !== 'SB' && v !== 'PROPRIO') || kit.includes('#UPGRADE') || kit.includes('#RENOVACAO') || kit.includes('#VIBSOLO')) return null;
   if (v === 'PROPRIO') return { modo: v, total: 0, txt: '' };
   const num = (pre) => { const m = kit.find((k) => k.indexOf(pre) === 0); return m ? Math.max(0, parseInt(m.slice(pre.length), 10) || 0) : 0; };
