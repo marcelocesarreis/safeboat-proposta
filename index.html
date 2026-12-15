@@ -27,6 +27,17 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="acordo.js"></script>
+<script>
+/* Montador 3D: os mesmos arquivos da página Contratar. No endereço antigo da proposta
+   (github.io) eles vêm do site. O mapa de módulos precisa existir antes do primeiro import. */
+const MT = /\.github\.io$|^proposta\./.test(location.hostname) ? 'https://safeboat.tech/montador/' : '/montador/';
+(() => {
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = MT + 'montador.css'; document.head.appendChild(l);
+  const m = document.createElement('script'); m.type = 'importmap';
+  m.textContent = JSON.stringify({ imports: { three: MT + 'three.module.min.js', 'three/addons/geometries/RoundedBoxGeometry.js': MT + 'RoundedBoxGeometry.js' } });
+  document.head.appendChild(m);
+})();
+</script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root { color-scheme: light; }
@@ -138,6 +149,55 @@
   .err img { height: 60px; margin-bottom: 16px; }
   .err b { display: block; font-size: 17px; color: #2D324B; margin-bottom: 8px; }
   .err span { font-size: 13.5px; color: #4E5666; }
+  /* ── montador 3D: complementa montador.css (o "body" na frente vence a ordem de carga) ── */
+  .so-pdf { display: none; }
+  main.com3d { margin-top: 30px; }
+  .mt-fora { --navy: #2D324B; --navy-escuro: #1C2136; --navy-noite: #12162A; --neblina: #F4F5F8; --linha: #DDDFE6; --tinta: #1A1F2B; --cinza-texto: #4E5666; max-width: 1240px; margin: -56px auto 0; padding: 0 16px; }
+  .mt-fora:empty { display: none; }
+  body .mt { background: #fff; border-radius: 18px; box-shadow: 0 8px 34px rgba(26,31,43,.16); margin: 0; grid-template-columns: minmax(0, 1.15fr) minmax(430px, .85fr); }
+  body .mt .lp-col-palco { border-radius: 18px 0 0 18px; }
+  body .mt .lp-palco { top: 0; height: min(100vh, 980px); }
+  body .mt .lp-painel { padding: 28px 30px 0; }
+  body .mt .lp-nav { margin: 18px -30px 0; padding: 14px 30px; border-radius: 0 0 18px 0; display: grid; align-items: center; }
+  .mt h2 { font-size: 23px; letter-spacing: 0; text-transform: none; color: #2D324B; line-height: 1.25; margin: 0 0 6px; display: block; }
+  .mt h2:after { display: none; }
+  .mt-ajuda { font-size: 14px; color: #4E5666; line-height: 1.55; }
+  .mt button { font-family: inherit; }
+  .mt .lp-add { border: 1px solid var(--linha); border-radius: 14px; }
+  .mt .lp-add-info b { display: block; font-size: 15px; font-weight: 700; color: #2D324B; }
+  .mt .lp-add-info small { display: block; font-size: 13px; line-height: 1.5; color: #4E5666; }
+  .mt .lp-add-info .mt-preco { margin-top: 5px; color: #1A1F2B; font-weight: 600; }
+  .mt-marca { display: inline-block; margin-top: 7px; font-size: 12px; font-weight: 700; color: #2264BE; background: #EEF3FB; border-radius: 20px; padding: 3px 10px; }
+  .mt .lp-add.on .mt-marca { background: #fff; }
+  .mt .mt-marca.tirou, .mt .lp-add.on .mt-marca.tirou { color: #6B4E12; background: #FFF6E6; }
+  .mt .lp-step { display: flex; align-items: center; border: 1px solid var(--navy); border-radius: 99px; background: #fff; }
+  .mt .lp-step button { border: 0; background: none; font-size: 20px; color: var(--navy); cursor: pointer; }
+  .mt .lp-step button:disabled { color: #C9CDD8; cursor: default; }
+  .mt .lp-step output { min-width: 28px; text-align: center; font-weight: 700; }
+  .mt-qtd { grid-column: 2; justify-self: end; font-size: 13.5px; font-weight: 700; color: #2D324B; }
+  .mt-aviso { font-size: 13px; color: #4E5666; line-height: 1.55; background: #F4F5F8; border-radius: 10px; padding: 10px 14px; margin: 4px 0 8px; }
+  .mt .lp-total { display: flex; color: #4E5666; }
+  .mt .lp-total b { color: #2D324B; font-weight: 800; }
+  .mt .lp-volta { border: 0; background: none; color: #2264BE; font-size: 13.5px; font-weight: 700; cursor: pointer; padding: 0; text-align: left; }
+  .mt-vai { border: 0; border-radius: 99px; background: #0B6B4D; color: #fff; font-size: 15px; font-weight: 800; min-height: 46px; padding: 0 28px; cursor: pointer; }
+  .mt-vai:hover { filter: brightness(1.1); }
+  .mt-estado { grid-column: 1 / -1; justify-self: stretch; font-size: 12.5px; color: #4E5666; }
+  .mt-estado:empty { display: none; }
+  .mt-estado.erro { color: #B3261E; font-weight: 700; }
+  .mt-motores { position: absolute; left: 14px; top: 14px; display: flex; padding: 3px; border-radius: 99px; background: rgba(12,17,34,.55); }
+  .mt-motores button { border: 0; background: none; color: rgba(255,255,255,.85); font-size: 12.5px; font-weight: 600; min-height: 34px; padding: 0 14px; border-radius: 99px; cursor: pointer; }
+  .mt-motores button.on { background: #fff; color: #2D324B; }
+  body.mt-vista .print { display: none; }
+  @media (max-width: 1060px) {
+    .mt-fora { margin-top: -50px; padding: 0; }
+    body .mt { display: block; border-radius: 0; box-shadow: none; }
+    body .mt .lp-palco { height: 34vh; height: 34svh; border-radius: 0; }
+    body .mt .lp-painel { padding: 20px 16px 0; max-width: 720px; margin: 0 auto; }
+    body .mt .lp-nav { margin: 16px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-radius: 0; }
+    .mt h2 { font-size: 20px; }
+    .mt-motores { top: 10px; left: 10px; }
+  }
+  @media screen and (max-width: 760px) { body.tem3d .hero img.art { display: none; } }   /* o barco em 3D faz esse papel */
   .loading { text-align: center; padding: 120px 20px; color: #8A8F9C; font-size: 14px; }
   @media (max-width: 760px) {
     .hero-in { flex-direction: column; text-align: center; }
@@ -149,7 +209,9 @@
   }
   @media print {
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .print { display: none; }
+    .print, .mt-fora { display: none; }
+    .so-pdf { display: block; }
+    main.com3d { margin-top: -56px; }
     body { background: #fff; }
     /* cartões nunca quebram entre páginas — evita foto cortada pela borda */
     .feat, .eqcard, .moncard, .invest .card, .paybox, .okbox, .aceite, .invest-hint { break-inside: avoid; page-break-inside: avoid; }
@@ -1698,11 +1760,11 @@ function pixPayload(valor, txid) {
   return pl + crc16pix(pl);
 }
 
-async function rpc(fn, args) {
+async function rpc(fn, args, opt) {
   const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {
     method: 'POST',
     headers: { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args),
+    body: JSON.stringify(args), ...opt,
   });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
@@ -1726,6 +1788,8 @@ function erroHTML(msg) {
 let p = null;
 let ref = null;
 let planoSel = null;
+let opc = null;        // o que o cliente pode mudar (prop_opcoes); null = só visualização
+let guardado = null;   // último kit/valor confirmado pelo banco
 let pagSel = 'pix';
 
 /* Auth social (Google/Apple) — captura e-mail VERIFICADO e cria o cadastro.
@@ -1771,9 +1835,9 @@ async function main() {
   const app = document.getElementById('app');
   if (!ref) { app.innerHTML = erroHTML('Link de proposta inválido'); return; }
   try {
-    const rows = await rpc('prop_get', { n: ref.n, t: ref.t });
+    const [rows, op] = await Promise.all([rpc('prop_get', { n: ref.n, t: ref.t }), lerOpcoes()]);
     if (!rows || !rows.length) { app.innerHTML = erroHTML('Proposta não encontrada'); return; }
-    p = rows[0];
+    p = rows[0]; opc = op; guardado = { kit: p.kit, valor: p.valor };
   } catch (e) {
     app.innerHTML = erroHTML('Não foi possível carregar a proposta');
     return;
@@ -2420,6 +2484,7 @@ async function aceitarAcordo() {
 
 function render() {
   if (acordo()) { renderAcordo(); return; }
+  const com3d = !jet();
   const fRede = fleet();
   const comRede = (l) => ['nmea', 'can', 'misto'].indexOf(l.redeKey || l.rede) !== -1;   // 'misto' = kit definido barco a barco, conforme a motorização
   const redeMista = !!(fRede && fRede.lines.some((l) => (l.redeKey || l.rede) === 'misto'));
@@ -2439,7 +2504,8 @@ function render() {
     return fmtData(d.toISOString());
   })();
 
-  document.getElementById('app').innerHTML =
+  if (!document.getElementById('pCorpo')) document.getElementById('app').innerHTML = '<div id="pTopo"></div><div class="mt-fora" id="pMont"></div><div id="pCorpo"></div>';
+  const topo =
     '<div class="hero"><div class="hero-in"><div class="tx">' +
       '<img class="logo" src="img/logo.png" alt="SAFEBOAT">' +
       '<div class="k">Proposta comercial ' + numeroFmt + '</div>' +
@@ -2450,10 +2516,15 @@ function render() {
         '<span class="chip">⏳ Válida até ' + validade + '</span>' +
         '<span class="chip">' + (jet() ? '🌊 Jet ski — rastreio e dados do motor' : fidel() ? '🤝 Ativação isenta · permanência de ' + fidel() + ' meses' : vibSolo() ? '📳 VIB — monitoramento preditivo' : (jaInst() ? '✅ Sistema já instalado — início da assinatura' : '🔧 ' + (renov ? '🔄 Renovação de assinatura' : upg ? (aditivo() ? '➕ Upgrade — novos equipamentos' : '⬆ Upgrade — acesso à rede NMEA') : esc((REDES[p.rede] || {}).label || '')))) + '</span>' +
       '</div>' +
-    '</div><img class="art" src="img/recursos.jpg" alt="SAFEBOAT no barco"></div></div>' +
-    '<main>' +
+    '</div><img class="art" src="img/recursos.jpg" alt="SAFEBOAT no barco"></div></div>';
+  const elTopo = document.getElementById('pTopo');
+  if (elTopo.mtHtml !== topo) { elTopo.innerHTML = topo; elTopo.mtHtml = topo; }
+  document.body.classList.toggle('tem3d', com3d);
+  if (com3d) pintarMontador();
+  document.getElementById('pCorpo').innerHTML =
+    '<main' + (com3d ? ' class="com3d"' : '') + '>' +
     (jet() ? '<div style="height:72px"></div>' + jetSecoesHTML() :   // jet ski: seções próprias no lugar do kit e do que é monitorado no barco
-    vibSolo() ? '<div style="height:72px"></div>' :   // exclusivo VIB: espaçador compensa o main subir sobre o hero (margin-top:-56px)
+    vibSolo() ? '<div class="so-pdf" style="height:72px"></div>' :   // exclusivo VIB, no PDF: espaçador compensa o main subir sobre o hero (margin-top:-56px)
     '<section><h2>Por que SAFEBOAT</h2><div class="feats">' +
       '<div class="feat"><img src="img/telemetria.jpg" alt="Telemetria de motores e parâmetros-chave"></div>' +
       '<div class="feat"><img src="img/cerca.jpg" alt="Rastreamento e cerca virtual com alarme de âncora"></div>' +
@@ -2463,7 +2534,7 @@ function render() {
     (renov
       ? '<section><h2>Renovação do seu contrato</h2><div class="moncard"><b>🔄 Renovação de assinatura — sem alteração no sistema</b><div style="margin-top:10px;font-size:13.5px;color:#3A3F4E;line-height:1.6">Seu equipamento SAFEBOAT já está instalado e funcionando. Esta proposta renova a sua assinatura para os próximos 12 meses (ou mensal), mantendo o monitoramento ativo — sem qualquer mudança de hardware ou nova instalação.</div></div></section>'
       : aditivo()
-      ? '<section><h2>O que entra neste upgrade</h2><div class="eqgrid">' + camKitCards() + '</div>' +
+      ? '<section class="so-pdf"><h2>O que entra neste upgrade</h2><div class="eqgrid">' + camKitCards() + '</div>' +
         '<div class="obs" style="margin-top:12px">Você já é cliente SAFEBOAT: os novos equipamentos são integrados à central que já está no seu barco e aparecem no mesmo app.</div></section>'
       : (f
           ? '<section><h2>' + (multiBarco() ? 'Suas embarcações' : 'Sua frota') + '</h2><div class="moncard"><b>🚤 ' + f.boats + ' embarcações</b>' +
@@ -2471,7 +2542,7 @@ function render() {
               (jaInst()
                 ? '<div class="obs" style="margin-top:12px"><b>Sem nova instalação.</b> O SAFEBOAT já está a bordo e em operação nestas embarcações. Esta proposta inicia a assinatura do monitoramento — os equipamentos seguem em comodato e a taxa de ativação é isenta.</div></div></section>'
                 : '<div class="obs" style="margin-top:12px"><b>Cada barco</b> recebe o kit correspondente à sua rede: central SAFEBOAT, sensores de fumaça e alagamento e, quando aplicável, T NMEA, conversor J1939-NMEA e cabo NMEA. A instalação é feita embarcação por embarcação pela equipe técnica SAFEBOAT.</div></div></section>')
-          : '<section><h2>Seu kit de instalação</h2><div class="eqgrid">' + kitItens.map(pubKitCard).join('') + camKitCards() + '</div></section>') +
+          : '<section class="so-pdf"><h2>Seu kit de instalação</h2><div class="eqgrid">' + kitItens.map(pubKitCard).join('') + camKitCards() + '</div></section>') +
         '<section><h2>O que será monitorado</h2><div class="mongrid">' +
           (temRede
             ? '<div class="moncard"><b>🔧 Dados via rede CAN/NMEA — todos os parâmetros que o motor fornecer' + (redeMista ? ' <span style="font-weight:600;color:#2264BE">· nos barcos com motor eletrônico (rede NMEA/CAN)</span>' : fRede ? ' <span style="font-weight:600;color:#2264BE">· nos ' + barcosComRede + ' barco' + (barcosComRede > 1 ? 's' : '') + ' com rede NMEA/CAN</span>' : '') + '</b><ul>' + MONITORAVEIS_MOTOR.concat(MONITORAVEIS_EXTRA).map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul>' +
@@ -2496,7 +2567,8 @@ function render() {
     '<button class="print" onclick="window.print()">🖨 Salvar PDF</button>';
 
   document.querySelectorAll('.plan').forEach((el) => {
-    if ((p.plano || planoSel) && el.dataset.plano === (p.plano || planoSel)) el.classList.add('sel');
+    const sel = p.status === 'aceita' ? p.plano : (planoSel || p.plano);
+    if (sel && el.dataset.plano === sel) el.classList.add('sel');
     el.addEventListener('click', () => {
       if (p.status === 'aceita') return;
       planoSel = el.dataset.plano;
@@ -2509,17 +2581,283 @@ function render() {
   document.querySelectorAll('.card.inst').forEach((el) => el.addEventListener('click', () => {
     if (p.status === 'aceita' || instEscolha() === el.dataset.inst) return;
     instSel = el.dataset.inst;
-    const keep = {};   // preserva o que o cliente já digitou no aceite
-    ['aNome', 'aDoc', 'aEmail'].forEach((id) => { const i = document.getElementById(id); if (i) keep[id] = i.value; });
-    const tk = document.getElementById('aTermos'); const termosOk = tk && tk.checked;
-    const y = window.scrollY;
-    render();
-    Object.keys(keep).forEach((id) => { const i = document.getElementById(id); if (i && !i.readOnly) i.value = keep[id]; });
-    const tk2 = document.getElementById('aTermos'); if (tk2) tk2.checked = !!termosOk;
-    window.scrollTo(0, y);
+    renderMantendo();
   }));
   renderAceite();
 }
+/* refaz a página sem perder o que o cliente já digitou no aceite nem a posição da tela */
+function renderMantendo(desmarcaTermos) {
+  const keep = {};
+  ['aNome', 'aDoc', 'aEmail'].forEach((id) => { const i = document.getElementById(id); if (i) keep[id] = i.value; });
+  const tk = document.getElementById('aTermos'); const termosOk = tk && tk.checked && !desmarcaTermos;
+  const y = window.scrollY;
+  render();
+  Object.keys(keep).forEach((id) => { const i = document.getElementById(id); if (i && !i.readOnly) i.value = keep[id]; });
+  const tk2 = document.getElementById('aTermos'); if (tk2) tk2.checked = !!termosOk;
+  window.scrollTo(0, y);
+}
+
+/* ============================================================
+   MONTADOR 3D — o barco do cliente com os equipamentos da proposta.
+   O cliente acrescenta, tira ou muda a quantidade dos opcionais aqui mesmo:
+   tudo na página deriva de p.kit e p.valor, então basta trocar os dois e
+   refazer. Quem manda é o banco (prop_opcionais): ele confere limites e
+   condições, grava e devolve o kit e o valor finais.
+   ============================================================ */
+const BATERIA = { nome: 'Sensor de consumo de bateria', impl: 400 };
+const MT_KIT = {
+  'Central SAFEBOAT': ['central', 'central.webp', 'Central', 'Recebe todos os sensores e fala pela rede celular, sem depender do Wi-Fi da marina.'],
+  'Sensor de fumaça': ['fumaca', 'fumaca.webp', 'Fumaça', 'Vai no teto da casa de máquinas, porque a fumaça sobe. O alerta é imediato.'],
+  'Sensor de alagamento': ['alagamento', 'alagamento.webp', 'Alagamento', 'Fica no porão, um palmo acima do fundo, e avisa quando a água sobe.'],
+  'Sirene de alarme': ['sirene', '', 'Sirene', 'Soa a bordo quando um alarme dispara.'],
+  'T NMEA': ['nmea', 'nmea.webp', 'Leitor NMEA', 'Vai na rede NMEA do barco e envia os dados do motor sem fio para a central.'],
+  'Conversor J1939-NMEA': ['conversor', 'conversor.webp', 'Conversor', 'Vai no conector J1939 do motor e envia a telemetria sem fio para a central.'],
+};
+const MT_MONITORA = {
+  energia: ['energia', 'Baterias e chave geral', 'A central lê a tensão de todos os bancos de bateria e avisa se a chave geral está ligada.'],
+  bomba: ['porao', 'Bomba de porão', 'A central fica ligada à bomba de porão e mostra cada acionamento no aplicativo.'],
+  ambiente: ['central', 'Temperatura e umidade', 'A própria central mede a temperatura e a umidade da casa de máquinas, 24 horas por dia.'],
+  gps: ['gps', 'Posição por GPS', 'A antena leva o GPS e o sinal de celular da central. Você vê a posição do barco em tempo real, com alarme de âncora.'],
+};
+/* duas linhas por opcional: o que soma na ativação e o que soma na assinatura */
+const reais = (v) => fmtBRL(v).replace(/,00$/, '');
+const naAtiv = (v, por, inst) => 'Ativação: + ' + reais(v) + ' ' + por + (inst && instEscolha() === 'SB' ? ', mais ' + reais(inst) + ' de instalação' : '');
+const naAssin = (m, a) => 'Assinatura: + ' + reais(m) + '/mês ou ' + reais(a) + '/ano';
+const MT_OPC = {
+  combos: { peca: 'vib', foco: 'motor', img: 'vib.webp', nome: 'Combo Motor Completo', txt: 'Um VIB e uma câmera térmica no mesmo motor: vibração e calor acompanhados juntos.', preco: () => [naAtiv(COMBO.impl, 'por motor', INST.termica), naAssin(COMBO.mensal, COMBO.anual)] },
+  vibs: { peca: 'vib', foco: 'vib', img: 'vib.webp', nome: 'VIB · manutenção preditiva', txt: 'Sensor de vibração com IA que percebe desalinhamento e desgaste antes da falha. Um por motor ou gerador.', preco: () => [naAtiv(VIB.impl, 'cada'), naAssin(VIB.mensal, VIB.anual)] },
+  terms: { peca: 'termica', foco: 'termica', img: 'termica.webp', nome: 'Câmera térmica com IA', txt: 'Olha a casa de máquinas 24 h e avisa quando algo esquenta fora do normal. Requer 12 V e Wi-Fi a bordo.', preco: () => [naAtiv(TERM.impl, 'cada', INST.termica), combos() ? naAssin(TERM.mensalAdic, TERM.anualAdic) : naAssin(TERM.mensal1, TERM.anual1), combos() ? '' : 'Da 2ª em diante: + ' + reais(TERM.mensalAdic) + '/mês ou ' + reais(TERM.anualAdic) + '/ano'] },
+  cams: { peca: 'camera', foco: 'camera', img: 'camera.webp', nome: 'Câmera Wi-Fi Full HD', txt: 'Veja o barco ao vivo pelo aplicativo. Requer internet a bordo, como a Starlink.', preco: () => [naAtiv(camUnitImpl(), 'cada', INST.camera), naAssin(CAMERA.mensal, CAMERA.anual)] },
+  pres: { peca: 'presenca', foco: 'presenca', img: 'presenca.webp', nome: 'Sensor de presença sem fio', txt: 'Com o alarme ligado no aplicativo, avisa você e dispara a sirene quando alguém sobe a bordo.', preco: () => [naAtiv(PRES.impl, 'cada'), naAssin(PRES.mensal, PRES.anual)] },
+  bateria: { peca: 'bateria', foco: 'bateria', img: 'bateria.webp', nome: 'Sensor de consumo de bateria', txt: 'A central já mostra a tensão das baterias. Este sensor acrescenta o consumo, em ampères.', preco: () => [naAtiv(BATERIA.impl, ''), 'Assinatura: sem acréscimo'] },
+};
+const mtQtd = () => ({ cams: cams(), pres: presN(), vibs: vibs(), combos: combos(), terms: terms(), bateria: String(p.kit || '').split(' + ').includes(BATERIA.nome) ? 1 : 0 });
+const mtPode = () => !!(opc && opc.pode && p.status !== 'aceita' && !bfEncerrada());
+const mtMudou = () => { if (!mtPode()) return false; const q = mtQtd(); return Object.keys(q).some((k) => q[k] !== opc.itens[k].base); };
+async function lerOpcoes() { try { return await rpc('prop_opcoes', { n: ref.n, t: ref.t }); } catch (e) { return null; } }
+
+/* mesmo resultado de prop_opc_kit, no banco */
+function mtKit(q) {
+  const ini = [], meio = [], fim = [];
+  String(p.kit || '').split(' + ').forEach((k) => {
+    if (!k || k === BATERIA.nome || /^#(CAM|PRES|VIB|COMBO|TERM)=/.test(k)) return;
+    (k.charAt(0) !== '#' || k === '#UPGRADE' || k === '#ADITIVO' ? ini : fim).push(k);
+  });
+  if (q.bateria) ini.push(BATERIA.nome);
+  [['CAM', q.cams], ['PRES', q.pres], ['VIB', q.vibs], ['COMBO', q.combos], ['TERM', q.terms]].forEach(([m, n]) => { if (n > 0) meio.push('#' + m + '=' + n); });
+  return ini.concat(meio, fim).join(' + ');
+}
+
+/* ---------- mudar e guardar ---------- */
+let mtSujo = false, mtT = 0, mtFila = Promise.resolve(true);
+function mtEstado(txt, erro) { const e = document.getElementById('mtEstado'); if (e) { e.textContent = txt; e.classList.toggle('erro', !!erro); } }
+function mtAplicar(q) {
+  if (!mtPode()) return false;
+  const atual = mtQtd();
+  if (aditivo() && !(q.cams + q.pres + q.vibs + q.combos + q.terms)) { mtEstado('Deixe ao menos um equipamento neste upgrade.', true); return false; }
+  p.valor = Math.round((Number(p.valor) + (q.bateria - atual.bateria) * BATERIA.impl) * 100) / 100;
+  p.kit = mtKit(q);
+  mtSujo = true;
+  renderMantendo(true);   // mudou o que será contratado: o aceite dos termos é marcado de novo
+  mtEstado('Guardando…');
+  clearTimeout(mtT); mtT = setTimeout(mtGuardar, 600);
+  return true;
+}
+function mtGuardar() {
+  clearTimeout(mtT);
+  mtFila = mtFila.catch(() => false).then(async () => {
+    if (!mtSujo) return true;
+    mtSujo = false;
+    let r = null;
+    try { r = await rpc('prop_opcionais', { n: ref.n, t: ref.t, p_itens: mtQtd() }, { keepalive: true }); } catch (e) { /* sem conexão */ }
+    if (r && r.kit) {
+      guardado = { kit: r.kit, valor: r.valor };
+      if (!mtSujo) { p.kit = r.kit; p.valor = r.valor; mtEstado(mtMudou() ? 'Pronto. Sua proposta já está com esta configuração.' : 'Pronto. Sua proposta está como foi enviada.'); }
+      return true;
+    }
+    clearTimeout(mtT); mtSujo = false;
+    if (r && r.erro && r.erro !== 'muitas') {   // a equipe mudou a proposta enquanto ela estava aberta
+      await mtRecarregar();
+      mtEstado('A SAFEBOAT atualizou esta proposta. Confira os valores e escolha de novo.', true);
+    } else {
+      p.kit = guardado.kit; p.valor = guardado.valor; renderMantendo(true);
+      mtEstado(r ? 'Foram muitas mudanças em pouco tempo. Tente de novo amanhã ou fale com o consultor.' : 'Sem conexão: a última mudança não foi guardada. Tente de novo.', true);
+    }
+    return false;
+  });
+  return mtFila;
+}
+async function mtRecarregar() {
+  const [rows, op] = await Promise.all([rpc('prop_get', { n: ref.n, t: ref.t }), lerOpcoes()]);
+  if (rows && rows.length) { p = rows[0]; opc = op; guardado = { kit: p.kit, valor: p.valor }; }
+  renderMantendo(true);
+}
+/* O contrato precisa ser do que está na tela: guarda o que falta e compara com o banco. */
+async function conferirAntesDoAceite() {
+  const sem = (k) => String(k || '').replace(/#INST=[A-Za-z]+/, '#INST');
+  let ok = false, msg = 'Não foi possível confirmar a proposta. Verifique sua conexão e tente de novo.';
+  try {
+    if (await mtGuardar()) {
+      const b = (await rpc('prop_get', { n: ref.n, t: ref.t }))[0];
+      ok = b && b.status !== 'aceita' && sem(b.kit) === sem(p.kit) && Number(b.valor) === Number(p.valor);
+      if (b && !ok) { await mtRecarregar(); msg = b.status === 'aceita' ? 'Esta proposta já foi aceita.' : 'Esta proposta foi atualizada enquanto estava aberta. Confira os valores e aceite de novo.'; }
+    }
+  } catch (e) { ok = false; }
+  if (!ok) {
+    const btn = document.getElementById('btnAceitar');
+    if (btn) { btn.disabled = false; btn.textContent = ctaLabel(); }
+    alert(msg);
+  }
+  return ok;
+}
+window.addEventListener('pagehide', () => { if (mtSujo) mtGuardar(); });
+
+/* ---------- cena ---------- */
+let barco = null, mtPeca = null, mtFocoT = 0, mtMotores = 0, mtDois = false, mtAberto = false;
+function mtRede() {
+  const f = fleet();
+  if (!f) return p.rede;
+  const r = f.lines.map((l) => l.redeKey || l.rede);
+  return r.includes('nmea') ? 'nmea' : r.includes('can') || r.includes('misto') ? 'can' : 'nenhuma';
+}
+const mtRepouso = () => !mtAberto ? 'fora' : vibSolo() ? 'motor' : (cams() || presN()) ? 'tudo' : 'maquinas';
+function mtFocar(f) {
+  clearTimeout(mtFocoT);
+  if (!barco) return;
+  barco.focar(f || mtRepouso());
+  if (f) mtFocoT = setTimeout(() => mtFocar(), 6500);
+}
+function mtCena() {
+  const q = mtQtd(), f = fleet(), n = (v) => f ? Math.min(1, v) : v;   // frota: a cena mostra um barco
+  if (!f && (q.vibs + q.combos >= 2 || q.terms + q.combos >= 4)) mtDois = true;   // tirar um sensor não tira o motor
+  const mot = mtMotores || (mtDois ? 2 : 1);
+  document.querySelectorAll('.mt-motores button').forEach((b) => { const on = Number(b.dataset.n) === mot; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  if (!barco) return;
+  const a = mtAberto;
+  barco.set({ aberto: a, rede: mtRede(), motores: mot, kit: a && !vibSolo(), semCentral: vibSolo(), bateria: a && !!q.bateria,
+    vibs: a ? n(q.vibs + q.combos) : 0, terms: a ? n(q.terms + q.combos) : 0, cams: a ? n(q.cams) : 0, pres: a ? n(q.pres) : 0 });
+}
+function mtCarregar() {
+  import(MT + 'barco3d.js').then((m) => {
+    barco = m.criarBarco(document.getElementById('mtCanvas'), document.getElementById('mtRotulos'), { cor: '#BFD8FF' });
+    document.getElementById('mtPalco').classList.add('viva');
+    mtCena(); mtFocar();
+    setTimeout(() => { mtAberto = true; mtCena(); mtFocar(); }, 900);   // o barco aparece fechado e se abre
+  }).catch((e) => { document.querySelector('.mt-motores').hidden = true; console.warn('Cena 3D indisponível', e); });
+}
+function mtVer(id, texto) {   // peça de perto; null guarda
+  mtPeca = id;
+  if (barco) barco.previa(id);
+  document.querySelectorAll('.mt [data-peca]').forEach((b) => { const on = !!id && b.dataset.peca === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  document.querySelectorAll('.mt [data-ver]').forEach((b) => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+  const k = Object.values(MT_KIT).find((v) => v[0] === id), faz = document.getElementById('mtFaz');
+  faz.textContent = texto || (k ? k[3] : ''); faz.hidden = !faz.textContent;
+}
+
+/* ---------- painel ---------- */
+function mtCriar() {
+  const box = document.getElementById('pMont');
+  box.innerHTML = '<section class="mt lp-wiz" aria-label="Seu barco em 3D">' +
+    '<div class="lp-col-palco"><div class="lp-palco" id="mtPalco">' +
+      '<img class="lp-poster" src="' + MT + 'img/poster-barco.webp" alt="" width="1100" height="825">' +
+      '<canvas id="mtCanvas" role="img" aria-label="Barco em 3D mostrando onde cada equipamento SAFEBOAT é instalado"></canvas>' +
+      '<div class="lp-rotulos" id="mtRotulos" aria-hidden="true"></div>' +
+      '<div class="mt-motores" role="group" aria-label="Motores do seu barco"><button type="button" data-n="1">1 motor</button><button type="button" data-n="2">2 motores</button></div>' +
+      '<p class="lp-dica" id="mtDica" aria-hidden="true">Arraste para girar</p>' +
+    '</div></div>' +
+    '<div class="lp-painel"><h2 id="mtTit"></h2><p class="mt-ajuda" id="mtAjuda"></p><div id="mtKit"></div>' +
+      '<p class="lp-kit3d-faz" id="mtFaz" aria-live="polite" hidden></p>' +
+      '<div id="mtOpc"></div>' +
+      '<div class="lp-nav"><div class="lp-total" id="mtTotais"></div><p class="mt-estado" id="mtEstado" aria-live="polite"></p>' +
+        '<button type="button" class="lp-volta" id="mtVolta">Voltar ao proposto</button><button type="button" class="mt-vai" id="mtVai">Continuar</button></div>' +
+    '</div></section>';
+  const $ = (id) => document.getElementById(id);
+  $('mtCanvas').addEventListener('pointerdown', () => $('mtDica').classList.add('fora'), { once: true });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.n) { mtMotores = Number(d.n); mtCena(); mtFocar('motor'); return; }
+    if (d.ver) { const on = !b.classList.contains('on'), m = MT_MONITORA[d.ver]; mtVer(null, on ? m[2] : ''); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); mtFocar(on ? m[0] : ''); return; }
+    if (d.peca) { mtVer(mtPeca === d.peca ? null : d.peca); return; }
+    if (d.mais || d.menos) {
+      const k = d.mais || d.menos, q = mtQtd(), it = mtPode() && opc.itens[k]; if (!it) return;
+      const antes = q[k]; q[k] = Math.max(it.min, Math.min(it.max, antes + (d.mais ? 1 : -1)));
+      if (q[k] === antes || !mtAplicar(q)) return;
+      mtVer(null); mtFocar(MT_OPC[k].foco);
+      /* o cartão foi refeito: devolve o foco do teclado ao botão equivalente */
+      const c = box.querySelector('.lp-add[data-x="' + k + '"]'), vivo = (s) => c && c.querySelector(s + ':not(:disabled)');
+      const alvo = vivo(d.menos ? '[data-menos]' : '.lp-step [data-mais]') || vivo('[data-menos]') || vivo('[data-mais]');
+      if (alvo) alvo.focus({ preventScroll: true });
+      return;
+    }
+    if (b.id === 'mtVolta') { const q = {}; Object.keys(opc.itens).forEach((k) => { q[k] = opc.itens[k].base; }); if (mtAplicar(q)) { mtVer(null); mtFocar(); $('mtVai').focus({ preventScroll: true }); } return; }
+    if (b.id === 'mtVai') { const a = (p.status === 'aceita' && $('secAceite')) || $('secInst') || $('secPlano'); if (a) a.scrollIntoView({ behavior: 'smooth' }); }
+  });
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); mtCarregar(); } }, { rootMargin: '500px' });
+    io.observe(box);
+    /* a barra com os valores e o botão do PDF disputariam o mesmo canto */
+    new IntersectionObserver((es) => document.body.classList.toggle('mt-vista', es[es.length - 1].isIntersecting)).observe(box);
+  } else mtCarregar();
+}
+let mtPintado = '';
+function pintarMontador() {
+  if (!document.getElementById('mtOpc')) mtCriar();
+  const $ = (id) => document.getElementById(id);
+  const pode = mtPode(), q = mtQtd(), f = fleet(), rede = mtRede(), aceita = p.status === 'aceita';
+  $('mtTit').textContent = f ? 'Veja o SAFEBOAT em cada barco' : aceita ? 'O SAFEBOAT no seu barco' : 'Veja o SAFEBOAT no seu barco';
+  $('mtAjuda').textContent = pode ? 'Toque em um equipamento para ver de perto. Acrescente ou tire opcionais: a proposta se ajusta na hora.'
+    : aditivo() ? 'Os novos equipamentos são ligados à central que já está no seu barco e aparecem no mesmo aplicativo.'
+    : 'Toque em um equipamento para ver de perto onde ele fica e o que faz.';
+
+  /* kit: só repinta quando muda, para não piscar as fotos */
+  const itens = String(p.kit || '').split(' + ').filter((k) => MT_KIT[k]);
+  const base = ['Central SAFEBOAT', 'Sensor de fumaça', 'Sensor de alagamento', 'Sirene de alarme'].concat(rede === 'nmea' ? 'T NMEA' : rede === 'can' ? 'Conversor J1939-NMEA' : []);
+  const lista = vibSolo() ? [] : itens.length ? itens : base;
+  const tit = f ? 'O kit de cada barco' : aditivo() || isRenov() || jaInst() ? 'Já no seu barco' : isUpgrade() ? 'Seu sistema com o upgrade' : 'Incluído no seu kit';
+  const htmlKit = !lista.length ? '' : '<p class="lp-sub">' + tit + '</p><div class="lp-kit3d">' + lista.map((n) => {
+    const k = MT_KIT[n];
+    return '<button type="button" data-peca="' + k[0] + '" aria-pressed="false"><img src="' + (k[1] ? MT + 'img/' + k[1] : 'img/eq-sirene.svg') + '" alt="" width="64" height="64"><span>' + k[2] + '</span></button>';
+  }).join('') + '</div><div class="lp-monitora"><span>A central também monitora</span>' + Object.keys(MT_MONITORA).map((k) => '<button type="button" data-ver="' + k + '" aria-pressed="false">' + MT_MONITORA[k][1] + '</button>').join('') + '</div>';
+  if (htmlKit !== mtPintado) { $('mtKit').innerHTML = htmlKit; mtPintado = htmlKit; }
+
+  /* opcionais */
+  const ordem = ['combos', 'vibs', 'terms', 'cams', 'pres', 'bateria'].filter((k) => pode ? (k === 'combos' ? opc.itens[k].base > 0 || q[k] > 0 : opc.itens[k].max > 0) : q[k] > 0);
+  const gratis = (k) => (k === 'vibs' && vibIsento()) || (k === 'terms' && termIsento());
+  const cartao = (k) => {
+    const o = MT_OPC[k], n = q[k], it = pode && opc.itens[k], d = it ? n - it.base : 0;
+    const marca = d > 0 ? '<span class="mt-marca">Você acrescentou' + (d > 1 || it.base ? ' ' + d : '') + '</span>' : d < 0 ? '<span class="mt-marca tirou">Você tirou' + (d < -1 || n ? ' ' + -d : '') + '</span>'
+      : it && it.base ? '<span class="mt-marca">Já está na sua proposta</span>' : k === 'vibs' && pode && !n && rede === 'nenhuma' && !isUpgrade() ? '<span class="mt-marca">Recomendado para motor mecânico</span>' : '';
+    const ctrl = !it || it.min === it.max ? '<span class="mt-qtd">' + (k === 'bateria' ? 'Incluído' : n + (n > 1 ? ' unidades' : ' unidade') + (f ? ' no total' : '')) + '</span>'
+      : !n ? '<button type="button" class="lp-mais1" data-mais="' + k + '" aria-label="Adicionar ' + esc(o.nome) + '">Adicionar</button>'
+      : '<span class="lp-step"><button type="button" data-menos="' + k + '" aria-label="Tirar ' + esc(o.nome) + '"' + (n <= it.min ? ' disabled' : '') + '>−</button><output>' + n + '</output><button type="button" data-mais="' + k + '" aria-label="Adicionar mais ' + esc(o.nome) + '"' + (n >= it.max ? ' disabled' : '') + '>+</button></span>';
+    return '<div class="lp-add' + (n ? ' on' : '') + '" data-x="' + k + '"><button type="button" class="lp-mini" data-peca="' + o.peca + '" aria-pressed="false" aria-label="Ver ' + esc(o.nome) + ' de perto"><img src="' + MT + 'img/' + o.img + '" alt="" width="76" height="76"></button>' +
+      '<div class="lp-add-info"><b>' + esc(o.nome) + '</b><small>' + esc(o.txt) + '</small>' +
+      (gratis(k) ? '<small class="mt-preco">Condição especial da sua proposta, já aplicada no total.</small>' : it ? '<small class="mt-preco">' + o.preco().filter(Boolean).map(esc).join('<br>') + '</small>' : '') + marca + '</div>' + ctrl + '</div>';
+  };
+  const aviso = aceita ? '' : !pode ? 'Para mudar os opcionais, fale com o consultor SAFEBOAT que enviou esta proposta.'
+    : opc.so_acrescenta ? 'Esta proposta tem uma condição combinada com você. Aqui você pode acrescentar; para tirar algo, fale com o consultor SAFEBOAT.' : '';
+  const htmlOpc = (ordem.length ? '<p class="lp-sub">' + (pode ? 'Opcionais: acrescente ou ajuste' : 'Opcionais desta proposta') + '</p>' + ordem.map(cartao).join('') : '') +
+    (pode && multiPct() ? '<p class="mt-aviso">Os preços acima são de tabela. O seu desconto de ' + String(multiPct()).replace('.', ',') + '% já está no total.</p>' : '') +
+    (aviso ? '<p class="mt-aviso">' + aviso + '</p>' : '');
+  if (htmlOpc !== mtOpcPintado) {
+    /* troca só os cartões que mudaram: os outros não piscam */
+    const novo = document.createElement('div'); novo.innerHTML = htmlOpc;
+    const caixa = $('mtOpc'), a = [...caixa.children], b = [...novo.children];
+    b.forEach((el) => { el.mtHtml = el.outerHTML; });
+    if (a.length === b.length) b.forEach((el, i) => { if (a[i].mtHtml !== el.mtHtml) a[i].replaceWith(el); });
+    else caixa.replaceChildren(...b);
+    mtOpcPintado = htmlOpc;
+  }
+
+  const unico = unicoCom(), so = soAnual();
+  $('mtTotais').innerHTML = '<span>' + (unico ? 'Pagamento único' : 'Ativação') + '<b>' + (unico ? fmtBRL(unico) : isRenov() ? '—' : 'Isenta') + '</b>' + (unico ? esc(unicoNome()) : '') + '</span>' +
+    '<span>' + (aditivo() ? 'Acréscimo na assinatura' : 'Assinatura') + '<b>' + (so ? fmtBRL(assinCom('anual')) + '/ano' : fmtBRL(assinCom('mensal')) + '/mês') + '</b>' + (so ? '' : 'ou ' + fmtBRL(assinCom('anual')) + '/ano') + '</span>';
+  $('mtVolta').style.visibility = mtMudou() ? '' : 'hidden';
+  $('mtVai').textContent = aceita ? 'Ver contratação' : 'Continuar';
+  mtCena();
+}
+let mtOpcPintado = '';
 
 /* Layout simplificado (proposta nova, multi-barco, frota, VIB solo): os opcionais não
    repetem preço; tudo aparece UMA vez na tabela de composição e o cliente faz só duas
@@ -3127,6 +3465,7 @@ async function aceitarProposta() {
   const btn = document.getElementById('btnAceitar');
   if (recorrenciaObrigatoria(planoSel)) pagSel = 'cartao';   // mensal: cartão obrigatório
   btn.disabled = true; btn.textContent = 'Registrando aceite…';
+  if (!(await conferirAntesDoAceite())) return;
   if (instAplica() && !jet()) {
     // grava a escolha de instalação no marcador #INST (RPC prop_instalacao).
     // Se o banco ainda não tiver a função, a escolha fica no contrato assinado.
@@ -3149,6 +3488,7 @@ async function aceitarProposta() {
   }
   const rows = await rpc('prop_get', { n: ref.n, t: ref.t });
   if (rows && rows.length) p = rows[0];
+  if (document.getElementById('mtOpc')) pintarMontador();
   renderAceite();
   document.getElementById('secAceite').scrollIntoView({ behavior: 'smooth' });
 }
