@@ -267,6 +267,8 @@ const fmtBRL = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', cur
 /* Instalação (rede de instaladores SAFEBOAT): #INST=SB cobra R$1.000/barco + R$100/barco
    com rede NMEA/CAN + R$100/câmera de vigilância + R$100/câmera térmica; #INST=PROPRIO =
    kit enviado ao instalador da CONTRATANTE. Mesma regra da página da proposta. */
+/* Somente câmera térmica: #VIBSOLO com #TERM=n e sem VIB */
+const soTermica = (kit) => kit.includes('#VIBSOLO') && kit.some((k) => /^#TERM=[1-9]/.test(k)) && !kit.some((k) => /^#(VIB|COMBO)=[1-9]/.test(k));
 function instKit(p, fl) {
   const kit = String(p.kit || '').split(' + ');
   /* #JET=<instalação>: SAFEBOAT para jet ski — instalação plug and play do módulo de telemetria, taxa fixa (padrão R$ 800) */
@@ -275,7 +277,7 @@ function instKit(p, fl) {
   const t = kit.find((k) => k.indexOf('#INST=') === 0);
   const v = t ? t.slice(6).toUpperCase() : '';
   if (v === 'PROPRIO' && kit.includes('#ADITIVO')) return { modo: v, total: 0, txt: '' };   // aditivo: equipamentos enviados, instalação pela CONTRATANTE
-  if ((v !== 'SB' && v !== 'PROPRIO') || kit.includes('#UPGRADE') || kit.includes('#RENOVACAO') || kit.includes('#VIBSOLO')) return null;
+  if ((v !== 'SB' && v !== 'PROPRIO') || kit.includes('#UPGRADE') || kit.includes('#RENOVACAO') || (kit.includes('#VIBSOLO') && !soTermica(kit))) return null;
   if (v === 'PROPRIO') return { modo: v, total: 0, txt: '' };
   const num = (pre) => { const m = kit.find((k) => k.indexOf(pre) === 0); return m ? Math.max(0, parseInt(m.slice(pre.length), 10) || 0) : 0; };
   const boats = fl ? (Number(fl.boats) || 0) : 1;
@@ -370,6 +372,7 @@ function preencherContrato(p) {
   const plano = PLANOS[p.plano];
   const fb = fleetKit(p.kit);   // negociação por frota com valores próprios
   const soloVib = String(p.kit || '').split(' + ').indexOf('#VIBSOLO') !== -1;   // exclusivo VIB: sem assinatura base
+  const soloTerm = soTermica(String(p.kit || '').split(' + '));
   const aditivoV = String(p.kit || '').split(' + ').indexOf('#ADITIVO') !== -1;   // aditivo de opcionais: assinatura vigente não é recobrada
   function assinNeg(kit) { const t = String(kit || '').split(' + ').find((k) => k.indexOf('#ASSIN=') === 0); if (!t) return null; const a = t.slice(7).split('/').map(Number); return (a[0] > 0 && a[1] > 0) ? { mensal: a[0], anual: a[1] } : null; }
   const neg = assinNeg(p.kit);   // assinatura base negociada (#ASSIN=mensal/anual)
@@ -398,7 +401,7 @@ function preencherContrato(p) {
   }
 
   if (aditivoV) set('valorImpl', 'não se aplica — este aditivo contempla apenas os equipamentos opcionais discriminados nas cláusulas seguintes e no Anexo II; o sistema SAFEBOAT já está instalado na embarcação');
-  else if (soloVib) set('valorImpl', 'não se aplica — a ativação desta contratação é exclusivamente a do VIB (Cláusula 3.7.2 e Anexo II)');
+  else if (soloVib) set('valorImpl', soloTerm ? 'não se aplica — a ativação desta contratação é exclusivamente a da câmera térmica (Cláusula 3.8.2 e Anexo II)' : 'não se aplica — a ativação desta contratação é exclusivamente a do VIB (Cláusula 3.7.2 e Anexo II)');
   else if (renov && !implSist) set('valorImpl', 'não se aplica (renovação sem alteração no sistema)');
   else if (renov) set('valorImpl', fmtBRL(implSist) + ' (ativação contratada nesta renovação — itens discriminados no Anexo I)');
   else if (!implSist) set('valorImpl', 'isenta (cortesia SAFEBOAT)');
@@ -406,10 +409,10 @@ function preencherContrato(p) {
 
   if (plano) {
     set('planoLabel', plano.label);
-    set('valorAssin', aditivoV ? 'mantida a assinatura já contratada pela CONTRATANTE, sem alteração; este aditivo acresce a ela apenas os valores dos opcionais (cláusulas seguintes e Anexo II)' : soloVib ? 'composta exclusivamente pelo acréscimo do VIB (Cláusula 3.7.3)' : fmtBRL(assinBase) + plano.sufixo);
+    set('valorAssin', aditivoV ? 'mantida a assinatura já contratada pela CONTRATANTE, sem alteração; este aditivo acresce a ela apenas os valores dos opcionais (cláusulas seguintes e Anexo II)' : soloTerm ? 'composta exclusivamente pelo valor da câmera térmica (Cláusula 3.8.3)' : soloVib ? 'composta exclusivamente pelo acréscimo do VIB (Cláusula 3.7.3)' : fmtBRL(assinBase) + plano.sufixo);
   } else {
     set('planoLabel', 'a selecionar no aceite (mensal ou anual)');
-    set('valorAssin', aditivoV ? 'mantida a assinatura já contratada pela CONTRATANTE, sem alteração; este aditivo acresce a ela apenas os valores dos opcionais (cláusulas seguintes e Anexo II)' : soloVib ? 'R$ 49,90/máquina/mês ou R$ 499,00/máquina/ano (Cláusula 3.7.3)' : (fb ? fmtBRL(Math.round(fb.boats * fb.subMensal * 100) / 100) + '/mês ou ' + fmtBRL(Math.round(fb.boats * fb.subAnual * 100) / 100) + '/ano' : (neg ? fmtBRL(neg.mensal) + '/mês ou ' + fmtBRL(neg.anual) + '/ano' : 'R$ 249,00/mês ou R$ 2.490,00/ano')));
+    set('valorAssin', aditivoV ? 'mantida a assinatura já contratada pela CONTRATANTE, sem alteração; este aditivo acresce a ela apenas os valores dos opcionais (cláusulas seguintes e Anexo II)' : soloTerm ? fmtBRL(TERMC.mensal1 + (ntm - 1) * TERMC.mensalAdic) + '/mês ou ' + fmtBRL(TERMC.anual1 + (ntm - 1) * TERMC.anualAdic) + '/ano (Cláusula 3.8.3)' : soloVib ? 'R$ 49,90/máquina/mês ou R$ 499,00/máquina/ano (Cláusula 3.7.3)' : (fb ? fmtBRL(Math.round(fb.boats * fb.subMensal * 100) / 100) + '/mês ou ' + fmtBRL(Math.round(fb.boats * fb.subAnual * 100) / 100) + '/ano' : (neg ? fmtBRL(neg.mensal) + '/mês ou ' + fmtBRL(neg.anual) + '/ano' : 'R$ 249,00/mês ou R$ 2.490,00/ano')));
   }
 
   // --- câmeras (comodato, só em instalação nova) ---
@@ -492,9 +495,9 @@ function preencherContrato(p) {
   }
 
   // --- Anexo II: composição ---
-  set('avImpl', (renov || aditivoV) ? 'não se aplica' : (implSist ? fmtBRL(implSist) : 'isenta'));
+  set('avImpl', (renov || aditivoV || soloTerm) ? 'não se aplica' : (implSist ? fmtBRL(implSist) : 'isenta'));
   set('avPlano', plano ? plano.label : 'a selecionar');
-  set('avAssin', aditivoV ? 'mantida (contrato vigente)' : fmtBRL(assinBase));
+  set('avAssin', aditivoV ? 'mantida (contrato vigente)' : soloTerm ? 'não se aplica' : fmtBRL(assinBase));
 
   set('dataExtenso', dataExtenso(p.aceite_at));
 }

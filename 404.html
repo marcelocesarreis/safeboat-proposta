@@ -1927,6 +1927,9 @@ function presSecaoHTML() {
 }   // câmeras térmicas físicas (as do combo incluídas)
 /* Proposta EXCLUSIVA do VIB: só os sensores — sem kit base nem assinatura de R$249 */
 const vibSolo = () => String(p.kit || '').split(' + ').indexOf('#VIBSOLO') !== -1;
+/* Somente câmera térmica: o mesmo marcador de proposta exclusiva, com #TERM=n e sem VIB.
+   Com #INST, o cliente escolhe quem instala, pela tabela de instalação. */
+const termSolo = () => vibSolo() && terms() > 0 && !vibs() && !combos();
 /* Aditivo (#UPGRADE + #ADITIVO): cliente já assinante que adiciona opcionais. A assinatura
    vigente NÃO é recobrada — só a ativação dos novos itens e o acréscimo mensal/anual. */
 const aditivo = () => String(p.kit || '').split(' + ').indexOf('#ADITIVO') !== -1;
@@ -2022,7 +2025,7 @@ function instMarc() {
   const v = t ? t.slice(6).toUpperCase() : '';
   return (v === 'SB' || v === 'PROPRIO') ? v : null;
 }
-const instAplica = () => jet() || (!isUpgrade() && !isRenov() && !vibSolo() && instMarc() !== null);
+const instAplica = () => jet() || (!isUpgrade() && !isRenov() && (!vibSolo() || termSolo()) && instMarc() !== null);
 /* Aditivo com #INST=PROPRIO: os novos equipamentos são enviados e o cliente instala por conta própria */
 const adInstProprio = () => aditivo() && instMarc() === 'PROPRIO';
 const instEscolha = () => jet() ? 'SB' : adInstProprio() ? 'PROPRIO' : instAplica() ? (instSel || instMarc()) : null;
@@ -2048,7 +2051,7 @@ const implValor = () => Math.round((ativValor() + instValor()) * 100) / 100;
 const implIsento = () => implValor() === 0;
 const unicoNome = () => instValor() ? 'ativação + instalação' : 'ativação';
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const prazoTxt = () => instEscolha() === 'PROPRIO' ? 'kit enviado ao seu instalador após o pagamento' : (fidel() && fleetB2B()) ? 'instalação por lotes, em datas combinadas, em até <b>45 dias</b> por lote' : 'instalação em até <b>30 dias</b> a partir do pagamento';
+const prazoTxt = () => instEscolha() === 'PROPRIO' ? (termSolo() ? 'câmera enviada' : 'kit enviado') + ' ao seu instalador após o pagamento' : (fidel() && fleetB2B()) ? 'instalação por lotes, em datas combinadas, em até <b>45 dias</b> por lote' : 'instalação em até <b>30 dias</b> a partir do pagamento';
 /* Linha da instalação no resumo do pagamento */
 function instLinhaHTML() {
   const e = instEscolha();
@@ -2115,7 +2118,7 @@ const descontoAnual = () => {
 function recorrenciaInfo(plano) {
   if (plano !== 'mensal') return null;
   const v = assinCom('mensal');   // upgrade e renovação: assinatura cheia pelo sistema (líquida do desconto multi-barco, se houver)
-  if (vibSolo()) return { valorMes: v, url: mpPlanoUrl('vib', v) || mpDin('mensal', v) };   // exclusivo VIB
+  if (vibSolo()) return { valorMes: v, url: (termSolo() ? null : mpPlanoUrl('vib', v)) || mpDin('mensal', v) };   // exclusivo VIB
   if (fleetB2B()) {
     // frota de gestor (B2B): só entra na recorrência se existir plano criado para ESTE valor
     // (negociações sob medida); frotas padrão seguem no faturamento
@@ -2514,7 +2517,7 @@ function render() {
       '<div class="chips">' +
         '<span class="chip">📅 ' + fmtData(p.created_at) + '</span>' +
         '<span class="chip">⏳ Válida até ' + validade + '</span>' +
-        '<span class="chip">' + (jet() ? '🌊 Jet ski — rastreio e dados do motor' : fidel() ? '🤝 Ativação isenta · permanência de ' + fidel() + ' meses' : vibSolo() ? '📳 VIB — monitoramento preditivo' : (jaInst() ? '✅ Sistema já instalado — início da assinatura' : '🔧 ' + (renov ? '🔄 Renovação de assinatura' : upg ? (aditivo() ? '➕ Upgrade — novos equipamentos' : '⬆ Upgrade — acesso à rede NMEA') : esc((REDES[p.rede] || {}).label || '')))) + '</span>' +
+        '<span class="chip">' + (jet() ? '🌊 Jet ski — rastreio e dados do motor' : fidel() ? '🤝 Ativação isenta · permanência de ' + fidel() + ' meses' : termSolo() ? '🔥 Câmera térmica com IA' : vibSolo() ? '📳 VIB — monitoramento preditivo' : (jaInst() ? '✅ Sistema já instalado — início da assinatura' : '🔧 ' + (renov ? '🔄 Renovação de assinatura' : upg ? (aditivo() ? '➕ Upgrade — novos equipamentos' : '⬆ Upgrade — acesso à rede NMEA') : esc((REDES[p.rede] || {}).label || '')))) + '</span>' +
       '</div>' +
     '</div><img class="art" src="img/recursos.jpg" alt="SAFEBOAT no barco"></div></div>';
   const elTopo = document.getElementById('pTopo');
@@ -2720,7 +2723,7 @@ function mtRede() {
   const r = f.lines.map((l) => l.redeKey || l.rede);
   return r.includes('nmea') ? 'nmea' : r.includes('can') || r.includes('misto') ? 'can' : 'nenhuma';
 }
-const mtRepouso = () => !mtAberto ? 'fora' : vibSolo() ? 'motor' : (cams() || presN()) ? 'tudo' : 'maquinas';
+const mtRepouso = () => !mtAberto ? 'fora' : termSolo() ? 'termica' : vibSolo() ? 'motor' : (cams() || presN()) ? 'tudo' : 'maquinas';
 function mtFocar(f) {
   clearTimeout(mtFocoT);
   if (!barco) return;
@@ -2835,9 +2838,9 @@ function pintarMontador() {
       '<div class="lp-add-info"><b>' + esc(o.nome) + '</b><small>' + esc(o.txt) + '</small>' +
       (gratis(k) ? '<small class="mt-preco">Condição especial da sua proposta, já aplicada no total.</small>' : it ? '<small class="mt-preco">' + o.preco().filter(Boolean).map(esc).join('<br>') + '</small>' : '') + marca + '</div>' + ctrl + '</div>';
   };
-  const aviso = aceita ? '' : !pode ? 'Para mudar os opcionais, fale com o consultor SAFEBOAT que enviou esta proposta.'
+  const aviso = aceita ? '' : !pode ? 'Para mudar ' + (termSolo() ? 'algo' : 'os opcionais') + ', fale com o consultor SAFEBOAT que enviou esta proposta.'
     : opc.so_acrescenta ? 'Esta proposta tem uma condição combinada com você. Aqui você pode acrescentar; para tirar algo, fale com o consultor SAFEBOAT.' : '';
-  const htmlOpc = (ordem.length ? '<p class="lp-sub">' + (pode ? 'Opcionais: acrescente ou ajuste' : 'Opcionais desta proposta') + '</p>' + ordem.map(cartao).join('') : '') +
+  const htmlOpc = (ordem.length ? '<p class="lp-sub">' + (pode ? 'Opcionais: acrescente ou ajuste' : termSolo() ? 'O que está na proposta' : 'Opcionais desta proposta') + '</p>' + ordem.map(cartao).join('') : '') +
     (pode && multiPct() ? '<p class="mt-aviso">Os preços acima são de tabela. O seu desconto de ' + String(multiPct()).replace('.', ',') + '% já está no total.</p>' : '') +
     (aviso ? '<p class="mt-aviso">' + aviso + '</p>' : '');
   if (htmlOpc !== mtOpcPintado) {
@@ -2882,7 +2885,7 @@ function compLinhas() {
   if (terms()) L.push({ t: 'Câmera' + (terms() > 1 ? 's' : '') + ' térmica' + (terms() > 1 ? 's' : '') + ' com IA · ' + terms(), s: termCortesia() ? 'cortesia SAFEBOAT, sem acréscimo na assinatura' : termIsento() ? '' : 'preço de lançamento', u: termImpl(), uTxt: termCortesia() ? 'Cortesia 🎁' : termIsento() ? 'Isenta 🎁' : '', m: termAssin('mensal'), mTxt: termCortesia() ? 'Cortesia 🎁' : '' });
   const e = instEscolha();
   if (e === 'SB') L.push({ t: 'Instalação', s: jet() ? 'plug and play, não invasiva, em até 30 dias' : 'pelos instaladores SAFEBOAT, em até 30 dias', u: instValor(), uTxt: instValor() ? '' : 'sem custo', m: 0 });
-  if (e === 'PROPRIO') L.push({ t: 'Instalação', s: adInstProprio() ? 'por sua conta — enviamos os equipamentos com o guia de instalação' : 'pelo seu instalador — enviamos o kit', u: 0, uTxt: 'sem custo', m: 0 });
+  if (e === 'PROPRIO') L.push({ t: 'Instalação', s: adInstProprio() ? 'por sua conta — enviamos os equipamentos com o guia de instalação' : termSolo() ? 'pelo seu instalador — enviamos a câmera' : 'pelo seu instalador — enviamos o kit', u: 0, uTxt: 'sem custo', m: 0 });
   return L;
 }
 function novaInvestHTML() {
@@ -2930,7 +2933,7 @@ function instSecaoHTML() {
   const d = instDet();
   const e = instEscolha();
   const det = d.itens.map((i) => '<div><span>' + esc(i.t) + '</span><b>' + fmtBRL(i.v) + '</b></div>').join('');
-  return '<section id="secInst"><h2><span class="passo">1</span>Quem instala o SAFEBOAT?</h2>' +
+  return '<section id="secInst"><h2><span class="passo">1</span>' + (termSolo() ? 'Quem instala a câmera térmica?' : 'Quem instala o SAFEBOAT?') + '</h2>' +
     '<div class="invest-hint">' + (p.status === 'aceita' ? 'Escolha feita no aceite.' : 'Toque na opção que preferir. O resumo logo abaixo se ajusta na hora.') + '</div>' +
     '<div class="invest">' +
       '<div class="card inst' + (e === 'SB' ? ' sel' : '') + '" data-inst="SB"><div class="mark"></div><div class="t">Instaladores SAFEBOAT</div><div class="v">+ ' + fmtBRL(d.total) + '</div>' +
@@ -2938,7 +2941,7 @@ function instSecaoHTML() {
         '</div>' +
       '<div class="oumark">OU</div>' +
       '<div class="card inst' + (e === 'PROPRIO' ? ' sel' : '') + '" data-inst="PROPRIO"><div class="mark"></div><div class="t">Tenho meu instalador</div><div class="v">Sem custo</div>' +
-        '<div class="d">Quero receber o <b>kit completo</b> para a instalação pelo meu instalador. Enviamos o kit com o guia de instalação e o monitoramento é <b>ativado após a instalação</b>, com validação remota da SAFEBOAT.</div></div>' +
+        '<div class="d">Quero receber ' + (termSolo() ? 'a <b>câmera</b> para a instalação pelo meu instalador. Enviamos a câmera' : 'o <b>kit completo</b> para a instalação pelo meu instalador. Enviamos o kit') + ' com o guia de instalação e o monitoramento é <b>ativado após a instalação</b>, com validação remota da SAFEBOAT.</div></div>' +
     '</div></section>';
 }
 
@@ -2949,7 +2952,7 @@ function unicoDescHTML() {
   const ativ = 'Ativação ' + (ativIsento() ? '<b>isenta 🎁</b>' : '<b>' + fmtBRL(ativValor()) + '</b>') + ' — hardware SAFEBOAT em comodato';
   if (e === 'SB') return ativ + ' + instalação <b>' + fmtBRL(instValor()) + '</b> pela rede de instaladores SAFEBOAT em <b>até 30 dias</b> após o pagamento.' + camTxt;
   if (e === 'PROPRIO') return ativ + '. Kit completo enviado ao <b>seu instalador</b>; o monitoramento é ativado após a instalação.' + camTxt;
-  return (implIsento() ? 'Cortesia SAFEBOAT — kit e instalação' : (vibSolo() ? 'Sensores VIB nas máquinas + instalação' : 'Kit completo em comodato + instalação')) + ' por equipe técnica SAFEBOAT em <b>até 30 dias</b> após o pagamento.' + camTxt;
+  return (implIsento() ? 'Cortesia SAFEBOAT — kit e instalação' : (termSolo() ? 'Câmera térmica + instalação' : vibSolo() ? 'Sensores VIB nas máquinas + instalação' : 'Kit completo em comodato + instalação')) + ' por equipe técnica SAFEBOAT em <b>até 30 dias</b> após o pagamento.' + camTxt;
 }
 
 /* Seletor de forma de pagamento. Com plano MENSAL o cartão (recorrente) é
@@ -3127,7 +3130,7 @@ function linksNecessarios() {
   const L = [];
   if (p.plano === 'mensal') {
     const v = assinCom('mensal');
-    if (v > 0 && !(vibSolo() ? mpPlanoUrl('vib', v) : mpPlanoUrl('full', v)) && !mpDin('mensal', v)) L.push(['mensal', v]);
+    if (v > 0 && !(termSolo() ? null : vibSolo() ? mpPlanoUrl('vib', v) : mpPlanoUrl('full', v)) && !mpDin('mensal', v)) L.push(['mensal', v]);
     const u = unicoCom();
     if (u > 0 && !mpImplUrl(u)) L.push(['unico', u]);
   } else if (p.plano === 'anual') {
@@ -3200,7 +3203,7 @@ function pagamentoHTML() {
     : renov
     ? '<div style="margin-top:14px;font-size:12.5px;color:#4E5666;background:#F4F5F8;border-radius:10px;padding:10px 14px;text-align:left">🔄 Renovação sem alteração no sistema — o monitoramento continua ativo pelo período contratado.</div>'
     : '<div style="margin-top:14px;font-size:12.5px;color:#4E5666;background:#F4F5F8;border-radius:10px;padding:10px 14px;text-align:left">' +
-        (adInstProprio() ? '📦 <b>Equipamentos enviados</b> após a confirmação do pagamento — a instalação fica por sua conta, com validação remota da SAFEBOAT.<br>' : instEscolha() === 'PROPRIO' ? '📦 <b>Kit completo enviado ao seu instalador</b> após a confirmação do pagamento — o monitoramento é ativado após a instalação, com validação remota da SAFEBOAT.<br>' : ((fidel() && fleetB2B()) ? '⏱ <b>Instalação por lotes</b>, em datas combinadas, em até 45 dias por lote' : '⏱ <b>Instalação em até 30 dias</b> a partir da data do pagamento' + (instEscolha() === 'SB' ? ', pela rede de instaladores SAFEBOAT' : '')) + '.<br>') +
+        (adInstProprio() ? '📦 <b>Equipamentos enviados</b> após a confirmação do pagamento — a instalação fica por sua conta, com validação remota da SAFEBOAT.<br>' : instEscolha() === 'PROPRIO' ? '📦 <b>' + (termSolo() ? 'Câmera enviada' : 'Kit completo enviado') + ' ao seu instalador</b> após a confirmação do pagamento — o monitoramento é ativado após a instalação, com validação remota da SAFEBOAT.<br>' : ((fidel() && fleetB2B()) ? '⏱ <b>Instalação por lotes</b>, em datas combinadas, em até 45 dias por lote' : '⏱ <b>Instalação em até 30 dias</b> a partir da data do pagamento' + (instEscolha() === 'SB' ? ', pela rede de instaladores SAFEBOAT' : '')) + '.<br>') +
         (aditivo() ? '📅 Os novos equipamentos passam a valer <b>após a instalação</b>. Sua assinatura atual não muda — o acréscimo é cobrado à parte.' : upg ? '📅 A leitura passa a valer <b>após a instalação</b>. Assinatura no mesmo valor de hoje, agora contratada pelo sistema.' : '📅 O período de uso da assinatura passa a valer <b>somente após a instalação e ativação</b> do sistema.') +
       '</div>';
   let inner;
@@ -3319,7 +3322,7 @@ function preencherContratoDOM(doc, ac) {
 
   // valores — exatamente os mesmos exibidos na proposta
   if (aditivo()) set('valorImpl', 'não se aplica — este aditivo contempla apenas os equipamentos opcionais discriminados nas cláusulas seguintes e no Anexo II; o sistema SAFEBOAT já está instalado na embarcação');
-  else if (vibSolo()) set('valorImpl', 'não se aplica — a ativação desta contratação é exclusivamente a do VIB (Cláusula 3.7.2 e Anexo II)');
+  else if (vibSolo()) set('valorImpl', termSolo() ? 'não se aplica — a ativação desta contratação é exclusivamente a da câmera térmica (Cláusula 3.8.2 e Anexo II)' : 'não se aplica — a ativação desta contratação é exclusivamente a do VIB (Cláusula 3.7.2 e Anexo II)');
   else if (isRenov() && !Number(p.valor)) set('valorImpl', 'não se aplica (renovação sem alteração no sistema)');
   else if (isRenov()) set('valorImpl', fmtBRL(p.valor) + ' (ativação contratada nesta renovação — itens discriminados no Anexo I)');
   else if (!Number(p.valor)) set('valorImpl', 'isenta (cortesia SAFEBOAT)');
@@ -3347,7 +3350,7 @@ function preencherContratoDOM(doc, ac) {
 
   if (plano) {
     set('planoLabel', plano.label);
-    set('valorAssin', aditivo() ? 'mantida a assinatura já contratada pela CONTRATANTE, sem alteração; este aditivo acresce a ela apenas os valores dos opcionais (cláusulas seguintes e Anexo II)' : vibSolo() ? 'composta exclusivamente pelo acréscimo do VIB (Cláusula 3.7.3)' : fmtBRL(planoValor(ac.plano)) + plano.sufixo);
+    set('valorAssin', aditivo() ? 'mantida a assinatura já contratada pela CONTRATANTE, sem alteração; este aditivo acresce a ela apenas os valores dos opcionais (cláusulas seguintes e Anexo II)' : termSolo() ? 'composta exclusivamente pelo valor da câmera térmica (Cláusula 3.8.3)' : vibSolo() ? 'composta exclusivamente pelo acréscimo do VIB (Cláusula 3.7.3)' : fmtBRL(planoValor(ac.plano)) + plano.sufixo);
   }
   set('valorTotal', fmtBRL(totalCom(ac.plano)));
 
@@ -3448,9 +3451,9 @@ function preencherContratoDOM(doc, ac) {
     set('multiPct', String(multiPct()).replace('.', ','));
     set('avMulti', '− ' + fmtBRL(descontoMulti(ac.plano)));
   }
-  set('avImpl', Number(p.valor) ? fmtBRL(p.valor) : ((isRenov() || aditivo()) ? 'não se aplica' : (fidel() && p.segmento === 'B2B') ? 'isenta — condicionada à permanência de ' + fidel() + ' meses por embarcação (Cláusula 3.1)' : 'isenta'));
+  set('avImpl', Number(p.valor) ? fmtBRL(p.valor) : ((isRenov() || aditivo() || termSolo()) ? 'não se aplica' : (fidel() && p.segmento === 'B2B') ? 'isenta — condicionada à permanência de ' + fidel() + ' meses por embarcação (Cláusula 3.1)' : 'isenta'));
   set('avPlano', plano ? plano.label : '—');
-  set('avAssin', aditivo() ? 'mantida (contrato vigente)' : fmtBRL(planoValor(ac.plano)));
+  set('avAssin', aditivo() ? 'mantida (contrato vigente)' : termSolo() ? 'não se aplica' : fmtBRL(planoValor(ac.plano)));
 }
 
 async function aceitarProposta() {
